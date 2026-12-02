@@ -74,6 +74,19 @@ export class RateLimiter {
     while (this.hits.size > this.maxKeys) this.hits.delete(this.hits.keys().next().value!);
     return { ok: true, retryAfter: 0 };
   }
+
+  /** Forget a key (a successful login resets its failure count). */
+  reset(key: string): void {
+    this.hits.delete(key);
+  }
+
+  /** Drop the newest stamp of a key (an attempt that turned out not to be a failure). */
+  release(key: string): void {
+    const a = this.hits.get(key);
+    if (!a) return;
+    a.pop();
+    if (!a.length) this.hits.delete(key);
+  }
 }
 
 const LOG_KEYS = new Set(["reqId", "route", "action", "status", "ms", "code"]);

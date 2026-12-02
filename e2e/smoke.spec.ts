@@ -8,9 +8,10 @@ test.skip(process.env.E2E_DEV === "1", "smoke.spec.ts targets the production ser
 
 test.describe("home page", () => {
   test("renders the brand heading", async ({ page }) => {
-    const res = await page.goto("/");
+    const res = await page.goto("/"); // T1.5a: anonymous / redirects to the login screen
     expect(res?.status()).toBe(200);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Field Assist/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Sign in/);
+    await expect(page.getByText("Field Assist", { exact: true })).toBeVisible();
     await shot(page, "home");
   });
 
