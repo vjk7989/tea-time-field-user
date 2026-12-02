@@ -155,14 +155,14 @@ describe("pnpm-lock.yaml", () => {
 describe("environment (§2.1)", () => {
   const FIELD_VARS = [
     "SUPABASE_URL", "SUPABASE_ANON_KEY", "CSRF_SECRET",
-    "FIELD_ASSIST_DATA_KEY", "FIELD_ASSIST_HASH_KEY",
+    "FIELD_ASSIST_DATA_KEY", "FIELD_ASSIST_HASH_KEY", "PUBLIC_ORIGIN",
   ];
   const lines = read(".env.example")
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith("#"));
 
-  test(".env.example lists exactly the five field variables", () => {
+  test(".env.example lists exactly the field variables", () => {
     const keys = lines.map((l) => l.split("=")[0]);
     expect([...keys].sort()).toEqual([...FIELD_VARS].sort());
   });

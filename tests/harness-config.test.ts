@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import config from "../playwright.config.ts";
 
-const FIELD_ENV = ["CSRF_SECRET", "FIELD_ASSIST_DATA_KEY", "FIELD_ASSIST_HASH_KEY", "SUPABASE_ANON_KEY", "SUPABASE_URL"];
+const FIELD_ENV = ["CSRF_SECRET", "FIELD_ASSIST_DATA_KEY", "FIELD_ASSIST_HASH_KEY", "PUBLIC_ORIGIN", "SUPABASE_ANON_KEY", "SUPABASE_URL"];
 
 const servers = Array.isArray(config.webServer) ? config.webServer : config.webServer ? [config.webServer] : [];
 const app = servers.find((s) => /pnpm (dev|build|start)/.test(s.command ?? ""));

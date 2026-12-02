@@ -1,6 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 
+const appPort = Number(process.env.E2E_APP_PORT) || 3100;
+const fakePort = Number(process.env.E2E_FAKE_PORT) || 54329;
+
+const ORIGIN = `http://localhost:${appPort}`;
+
 const b64 = (n: number) => randomBytes(n).toString("base64");
 
 // Production run (default): `pnpm build && pnpm start -p 3100`. The /__ui-fixtures page 404s there,
@@ -14,7 +19,7 @@ export default defineConfig({
   fullyParallel: true,
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:3100",
+    baseURL: ORIGIN,
     channel: "chrome",
     launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
   },
@@ -25,16 +30,17 @@ export default defineConfig({
   webServer: [
     {
       command: "node tests/fake-supabase/server.ts",
-      url: "http://127.0.0.1:54329/__fake/health",
-      reuseExistingServer: !process.env.CI,
+      url: `http://127.0.0.1:${fakePort}/__fake/health`,
+      reuseExistingServer: false,
     },
     {
-      command: dev ? "pnpm dev -p 3100" : "pnpm build && pnpm start -p 3100",
-      url: "http://127.0.0.1:3100",
-      reuseExistingServer: !process.env.CI,
+      command: dev ? `pnpm dev -p ${appPort}` : `pnpm build && pnpm start -p ${appPort}`,
+      url: ORIGIN,
+      reuseExistingServer: false,
       timeout: 300_000,
       env: {
-        SUPABASE_URL: "http://127.0.0.1:54329",
+        SUPABASE_URL: `http://127.0.0.1:${fakePort}`,
+        PUBLIC_ORIGIN: ORIGIN,
         SUPABASE_ANON_KEY: "canary-anon-key",
         CSRF_SECRET: b64(48),
         FIELD_ASSIST_DATA_KEY: b64(32),
