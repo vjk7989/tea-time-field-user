@@ -64,7 +64,7 @@ describe("Dialog and Sheet", () => {
   test("Sheet is a right panel that becomes a bottom sheet at 600 px", () => {
     const s = src("sheet.tsx");
     expect(s).toContain("right-0");
-    expect(s).toContain("max-[600px]:bottom-0");
+    expect(s).toContain("max-[600.98px]:bottom-0");
   });
 });
 
