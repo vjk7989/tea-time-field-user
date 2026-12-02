@@ -1,8 +1,0 @@
-{
-  "name": "Tea Time Field Assist",
-  "short_name": "Field Assist",
-  "display": "standalone",
-  "theme_color": "#1da94a",
-  "background_color": "#ffffff",
-  "start_url": "/"
-}
