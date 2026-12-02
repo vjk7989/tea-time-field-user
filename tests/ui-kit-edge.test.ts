@@ -1,79 +1,23 @@
 // T1.9a edge cases: tokens vs mockup, contrast, light-only, rendered UI kit (Button, Input,
 // Textarea, Label, Card, Badge, Switch, TeaTimeMark), source hygiene, root layout, cn(),
 // and the compiled Tailwind output (44px targets, 16px inputs, radius-md).
-// Rendering uses react-dom/server only; no JSX here so no extra transform config is needed.
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+// Rendering uses react-dom/server only.
+import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import ts from "typescript";
 import { beforeAll, describe, expect, it } from "vitest";
 import { cn } from "../lib/utils";
 
 const h = React.createElement;
 const root = path.resolve(__dirname, "..");
 
-// ---- load the UI kit ------------------------------------------------------------------------
-// Missing seam: there is no vitest.config yet (T1.10 owns the harness). Vite honours the
-// tsconfig "jsx": "preserve" (so component JSX fails to parse) and does not resolve the "@/"
-// alias. Until T1.10 lands, transpile the kit with the repo's own TypeScript (jsx: react-jsx)
-// into node_modules/.cache (git-ignored) and import that. Delete this shim once T1.10 adds
-// a config with JSX + tsconfig paths, and import "../components/ui/*" directly.
-type Kit = typeof import("../components/ui/button") &
-  typeof import("../components/ui/input") &
-  typeof import("../components/ui/card") &
-  typeof import("../components/tea-time-mark");
-async function loadKit(): Promise<Kit> {
-  const out = path.join(root, "node_modules/.cache/ui-kit-edge");
-  const files = [
-    "lib/utils.ts",
-    "components/ui/button.tsx",
-    "components/ui/input.tsx",
-    "components/ui/card.tsx",
-    "components/tea-time-mark.tsx",
-  ];
-  for (const rel of files) {
-    const target = path.join(out, rel.replace(/\.tsx?$/, ".mjs"));
-    mkdirSync(path.dirname(target), { recursive: true });
-    const js = ts.transpileModule(readFileSync(path.join(root, rel), "utf8"), {
-      compilerOptions: {
-        jsx: ts.JsxEmit.ReactJSX,
-        module: ts.ModuleKind.ESNext,
-        target: ts.ScriptTarget.ES2022,
-        esModuleInterop: true,
-      },
-    }).outputText;
-    const utils = path.relative(path.dirname(target), path.join(out, "lib/utils.mjs")).replace(/\\/g, "/");
-    writeFileSync(target, js.replace(/(["'])@\/lib\/utils\1/g, `"${utils.startsWith(".") ? utils : `./${utils}`}"`));
-  }
-  const load = (rel: string) => import(/* @vite-ignore */ pathToFileURL(path.join(out, rel)).href);
-  return Object.assign(
-    {},
-    await load("components/ui/button.mjs"),
-    await load("components/ui/input.mjs"),
-    await load("components/ui/card.mjs"),
-    await load("components/tea-time-mark.mjs"),
-  ) as Kit;
-}
-let kit: Kit;
-beforeAll(async () => {
-  kit = await loadKit();
-}, 60_000);
-// Late-bound wrappers so the describe blocks below read naturally.
-const Button: Kit["Button"] = (p) => kit.Button(p);
-const buttonVariants: Kit["buttonVariants"] = (p) => kit.buttonVariants(p);
-const Input: Kit["Input"] = (p) => kit.Input(p);
-const Textarea: Kit["Textarea"] = (p) => kit.Textarea(p);
-const Label: Kit["Label"] = (p) => kit.Label(p);
-const Card: Kit["Card"] = (p) => kit.Card(p);
-const CardHeader: Kit["CardHeader"] = (p) => kit.CardHeader(p);
-const CardTitle: Kit["CardTitle"] = (p) => kit.CardTitle(p);
-const CardContent: Kit["CardContent"] = (p) => kit.CardContent(p);
-const Badge: Kit["Badge"] = (p) => kit.Badge(p);
-const Switch: Kit["Switch"] = (p) => kit.Switch(p);
-const TeaTimeMark: Kit["TeaTimeMark"] = (p) => kit.TeaTimeMark(p);
+// ---- the UI kit (vitest.config handles JSX and the "@/" alias) ---------------------------------
+import { Button, buttonVariants } from "../components/ui/button";
+import { Badge, Card, CardContent, CardHeader, CardTitle, Switch } from "../components/ui/card";
+import { Input, Label, Textarea } from "../components/ui/input";
+import { TeaTimeMark } from "../components/tea-time-mark";
 const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
 const html = (el: React.ReactElement) => renderToStaticMarkup(el);
 const classOf = (markup: string) => /class="([^"]*)"/.exec(markup)?.[1]?.split(/\s+/) ?? [];
