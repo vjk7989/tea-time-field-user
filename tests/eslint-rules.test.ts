@@ -3,13 +3,18 @@
 // so no file is written to disk.
 import path from "node:path";
 import { ESLint } from "eslint";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
+
+// The first lint loads the Next/TS config, which can take more than 5 s under load.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
 const root = path.resolve(__dirname, "..");
 let eslint: ESLint;
 
-beforeAll(() => {
+beforeAll(async () => {
   eslint = new ESLint({ cwd: root });
+  // Warm-up: load and cache the config once so per-test timings stay small.
+  await eslint.lintText("export {};\n", { filePath: path.join(root, "app/__warmup__.ts") });
 });
 
 async function lint(code: string, rel = "app/__fixture__.tsx") {

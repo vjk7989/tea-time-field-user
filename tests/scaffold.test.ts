@@ -3,8 +3,11 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import nextConfig from "../next.config";
+
+// git check-ignore spawns can be slow under load; the pnpm gate tests set 300 s each.
+vi.setConfig({ testTimeout: 30_000 });
 
 const root = path.resolve(__dirname, "..");
 const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
