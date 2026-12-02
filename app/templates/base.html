@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1da94a">
+<title>{% block title %}Field Assist{% endblock %} · Tea Time</title>
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="logo-mark" viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="#1DA94A"/><circle cx="24" cy="19" r="10" fill="#fff" stroke="#EC131E" stroke-width="2.5"/><path d="M24 19v-6M24 19l4.5 3" stroke="#EC131E" stroke-width="2.5" stroke-linecap="round" fill="none"/><path d="M14 33h20v1.5a10 10 0 01-10 10 10 10 0 01-10-10z" fill="#fff"/><path d="M34 35c3 0 4.500-1.500 4.500-3.500" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+</svg>
+<header class="top">
+  {% block header %}
+  <span class="lock"><svg class="lm sm" aria-hidden="true"><use href="#logo-mark"/></svg><span class="wm"><b class="r">TEA</b><b class="g">TIME</b></span><span class="pn">Field Assist</span></span>
+  {% endblock %}
+</header>
+<main class="screen">
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>
