@@ -1,16 +1,12 @@
 // T1.9b AC2 behaviour that needs a real browser: focus trap, Esc, focus return,
 // aria-labelledby (Radix sets it from an effect, so server markup cannot show it),
 // nested dialogs, and the Toaster DOM check for runtime <style> elements.
-//
-// All specs are test.fixme until T1.10 lands the Playwright harness (config,
-// installed Chrome, both phone/desktop projects). T1.10 must also provide a page
-// that mounts these components; FIXTURE below is a placeholder for that route.
 import { expect, test } from "@playwright/test";
 
-const FIXTURE = "/__ui-fixtures"; // placeholder: T1.10 provides the real fixture page
+const FIXTURE = "/__ui-fixtures"; // app/__ui-fixtures, dev server only (404 in production)
 
 test.describe("Dialog", () => {
-  test.fixme("has aria-labelledby pointing at its title", async ({ page }) => {
+  test("has aria-labelledby pointing at its title", async ({ page }) => {
     await page.goto(FIXTURE);
     await page.getByRole("button", { name: "Open dialog" }).click();
     const dialog = page.getByRole("dialog");
@@ -20,7 +16,7 @@ test.describe("Dialog", () => {
     await expect(dialog).toHaveAccessibleName(/.+/);
   });
 
-  test.fixme("traps focus: Tab and Shift+Tab stay inside", async ({ page }) => {
+  test("traps focus: Tab and Shift+Tab stay inside", async ({ page }) => {
     await page.goto(FIXTURE);
     await page.getByRole("button", { name: "Open dialog" }).click();
     const dialog = page.getByRole("dialog");
@@ -34,7 +30,7 @@ test.describe("Dialog", () => {
     }
   });
 
-  test.fixme("Esc closes and focus returns to the trigger", async ({ page }) => {
+  test("Esc closes and focus returns to the trigger", async ({ page }) => {
     await page.goto(FIXTURE);
     const trigger = page.getByRole("button", { name: "Open dialog" });
     await trigger.click();
@@ -43,7 +39,7 @@ test.describe("Dialog", () => {
     await expect(trigger).toBeFocused();
   });
 
-  test.fixme("close button closes, returns focus, and is at least 44x44 px", async ({ page }) => {
+  test("close button closes, returns focus, and is at least 44x44 px", async ({ page }) => {
     await page.goto(FIXTURE);
     const trigger = page.getByRole("button", { name: "Open dialog" });
     await trigger.click();
@@ -56,21 +52,30 @@ test.describe("Dialog", () => {
     await expect(trigger).toBeFocused();
   });
 
-  test.fixme("nested dialogs: Esc closes only the top one", async ({ page }) => {
+  // Radix aria-hides everything outside the top-most dialog, so the accessibility tree exposes
+  // exactly one dialog at a time. Count with includeHidden and assert which one is exposed.
+  test("nested dialogs: the top one is the exposed dialog and Esc closes only it", async ({ page }) => {
     await page.goto(FIXTURE);
     await page.getByRole("button", { name: "Open dialog" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Open nested" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(2);
-    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { includeHidden: true })).toHaveCount(2);
     await expect(page.getByRole("dialog")).toHaveCount(1);
-    await expect(page.getByRole("button", { name: "Open nested" })).toBeFocused();
+    await expect(page.getByRole("dialog")).toHaveAccessibleName("Nested title");
+    expect(await page.getByRole("dialog").evaluate((d) => d.contains(document.activeElement))).toBe(true);
+
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("dialog", { includeHidden: true })).toHaveCount(1);
+    await expect(page.getByRole("dialog")).toHaveAccessibleName("Dialog title");
+    await expect(page.getByRole("button", { name: "Open nested" })).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { includeHidden: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Open dialog" })).toBeFocused();
   });
 });
 
 test.describe("Sheet", () => {
-  test.fixme("traps focus, Esc closes, focus returns, aria-labelledby set", async ({ page }) => {
+  test("traps focus, Esc closes, focus returns, aria-labelledby set", async ({ page }) => {
     await page.goto(FIXTURE);
     const trigger = page.getByRole("button", { name: "Open sheet" });
     await trigger.click();
@@ -91,7 +96,8 @@ test.describe("Sheet", () => {
     [1280, "right"],
     [360, "bottom"],
   ] as const) {
-    test.fixme(`at ${width}px the sheet is a ${side} panel`, async ({ page }) => {
+    // Width 600 fails until lane D fixes sheet.tsx (max-[600px] compiles to width < 600px in Tailwind v4).
+    test(`at ${width}px the sheet is a ${side} panel`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(FIXTURE);
       await page.getByRole("button", { name: "Open sheet" }).click();
@@ -113,16 +119,37 @@ test.describe("Sheet", () => {
 });
 
 test.describe("Toaster", () => {
-  test.fixme("no <style> element is added at runtime when toasts show", async ({ page }) => {
+  // The dev runtime injects its own <style> elements, so a global count is meaningless. Observe only
+  // the Toaster's subtree (the polite status region) from before the first click.
+  test("no <style> element or style attribute is added inside the Toaster when toasts show", async ({ page }) => {
     await page.goto(FIXTURE);
-    const before = await page.locator("style").count();
+    const region = page.locator('[aria-live="polite"][role="status"]');
+    await expect(region).toHaveCount(1);
+    await region.evaluate((root) => {
+      const added: string[] = [];
+      (window as unknown as { __toastAdded: string[] }).__toastAdded = added;
+      new MutationObserver((records) => {
+        for (const r of records) {
+          if (r.type === "attributes" && r.attributeName === "style") added.push(`style-attr on <${(r.target as Element).tagName}>`);
+          r.addedNodes.forEach((n) => {
+            if (!(n instanceof Element)) return;
+            for (const el of [n, ...n.querySelectorAll("*")]) {
+              if (el.tagName === "STYLE") added.push("<style>");
+              if (el.hasAttribute("style")) added.push(`style-attr on <${el.tagName}>`);
+            }
+          });
+        }
+      }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+    });
     await page.getByRole("button", { name: "Show toast" }).click();
     await page.getByRole("button", { name: "Show error toast" }).click();
-    await expect(page.getByRole("status")).toContainText(/.+/);
-    expect(await page.locator("style").count()).toBe(before);
+    await expect(region).toContainText("Saved");
+    await expect(region).toContainText("Failed");
+    const added = await page.evaluate(() => (window as unknown as { __toastAdded: string[] }).__toastAdded);
+    expect(added).toEqual([]);
   });
 
-  test.fixme("toast is announced in the polite live region and gone after 5 s", async ({ page }) => {
+  test("toast is announced in the polite live region and gone after 5 s", async ({ page }) => {
     await page.clock.install();
     await page.goto(FIXTURE);
     await page.getByRole("button", { name: "Show toast" }).click();
@@ -138,7 +165,7 @@ test.describe("DataTable stacking", () => {
     [639, true],
     [640, false],
   ] as const) {
-    test.fixme(`at ${width}px the table is ${stacked ? "stacked" : "a grid"}`, async ({ page }) => {
+    test(`at ${width}px the table is ${stacked ? "stacked" : "a grid"}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(FIXTURE);
       const td = page.locator("table td").first();
