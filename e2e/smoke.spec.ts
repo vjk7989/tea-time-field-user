@@ -41,7 +41,6 @@ test.describe("home page", () => {
 
 test.describe("security headers (§2.5)", () => {
   test("CSP carries a fresh nonce per request and the field directives", async ({ request }) => {
-    test.fixme(true, "enabled by T1.12 middleware");
     const one = (await request.get("/")).headers()["content-security-policy"];
     const two = (await request.get("/")).headers()["content-security-policy"];
     expect(one, "Content-Security-Policy header").toBeTruthy();
@@ -66,7 +65,6 @@ test.describe("security headers (§2.5)", () => {
   });
 
   test("every inline <script> on the page carries the CSP nonce", async ({ page }) => {
-    test.fixme(true, "enabled by T1.12 middleware");
     const res = await page.goto("/");
     const csp = (await res?.allHeaders())?.["content-security-policy"] ?? "";
     const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];

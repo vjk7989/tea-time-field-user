@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { createFake } from "./handler.ts";
 
-export const FAKE_PORT = 54329;
+export const FAKE_PORT = Number(process.env.E2E_FAKE_PORT) || 54329;
 
 export function startServer(port = FAKE_PORT) {
   const fake = createFake();
