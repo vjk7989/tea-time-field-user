@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DataTable } from "@/components/ui/table";
@@ -13,8 +13,13 @@ const rows = [
 
 export function Fixtures() {
   const [nested, setNested] = useState(false);
+  // Hydration marker for e2e/ui-overlays.spec.ts: a click before hydration is lost on a cold dev start.
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    main.current?.setAttribute("data-hydrated", "");
+  }, []);
   return (
-    <main className="grid gap-4 p-4">
+    <main ref={main} className="grid gap-4 p-4">
       <Dialog>
         <DialogTrigger className="min-h-11 rounded-md border border-border px-4">Open dialog</DialogTrigger>
         <DialogContent>
