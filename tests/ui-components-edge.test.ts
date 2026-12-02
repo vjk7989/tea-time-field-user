@@ -281,12 +281,12 @@ describe("Sheet side switches at 600 px", () => {
   test("≤600 px: bottom, full width, rounded top, capped height", () => {
     const c = content();
     for (const k of [
-      "max-[600px]:inset-x-0",
-      "max-[600px]:bottom-0",
-      "max-[600px]:top-auto",
-      "max-[600px]:max-w-none",
-      "max-[600px]:rounded-t-lg",
-      "max-[600px]:max-h-[90dvh]",
+      "max-[600.98px]:inset-x-0",
+      "max-[600.98px]:bottom-0",
+      "max-[600.98px]:top-auto",
+      "max-[600.98px]:max-w-none",
+      "max-[600.98px]:rounded-t-lg",
+      "max-[600.98px]:max-h-[90dvh]",
     ])
       expect(c).toContain(k);
     // the breakpoint is exactly 600 px, not Tailwind's sm (640)
@@ -296,7 +296,7 @@ describe("Sheet side switches at 600 px", () => {
   test("Dialog has no side classes (centred)", () => {
     const html = openDialog();
     expect(html).toContain("left-1/2");
-    expect(html).not.toContain("max-[600px]:");
+    expect(html).not.toContain("max-[600.98px]:");
   });
 });
 
