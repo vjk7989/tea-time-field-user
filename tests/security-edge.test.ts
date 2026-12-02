@@ -288,16 +288,17 @@ describe("middleware CSP + x-nonce (§2.5)", () => {
     vi.resetModules();
     for (const [k, v] of Object.entries(good)) vi.stubEnv(k, v);
     vi.stubEnv("NODE_ENV", nodeEnv);
+    vi.stubEnv("PUBLIC_ORIGIN", "https://field.test"); // the auth middleware reads env()
     const { middleware } = await import("@/middleware");
     const { NextRequest } = await import("next/server");
-    return (path = "/", headers: Record<string, string> = {}) => middleware(new NextRequest(`https://field.test${path}`, { headers }));
+    return (path = "/login", headers: Record<string, string> = {}) => middleware(new NextRequest(`https://field.test${path}`, { headers }));
   }
 
   it("1000 requests: fresh 128-bit nonce per response, never reused, x-nonce request header matches the CSP", async () => {
     const run = await load();
     const seen = new Set<string>();
     for (let i = 0; i < 1000; i++) {
-      const res = run();
+      const res = await run();
       const csp = res.headers.get("content-security-policy") ?? "";
       const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
       expect(nonce).toBeTruthy();
@@ -310,7 +311,7 @@ describe("middleware CSP + x-nonce (§2.5)", () => {
   });
 
   it("the CSP is exactly buildCsp(nonce) and never contains the Supabase origin", async () => {
-    const res = (await load())();
+    const res = await (await load())();
     const csp = res.headers.get("content-security-policy")!;
     const nonce = /'nonce-([^']+)'/.exec(csp)![1]!;
     expect(csp).toBe(buildCsp(nonce));
@@ -319,20 +320,20 @@ describe("middleware CSP + x-nonce (§2.5)", () => {
   });
 
   it("the nonce is not exposed as a response header", async () => {
-    expect((await load())().headers.get("x-nonce")).toBeNull();
+    expect((await (await load())()).headers.get("x-nonce")).toBeNull();
   });
 
   it("a client-supplied x-nonce / CSP request header cannot pin the nonce", async () => {
-    const res = (await load())("/", { "x-nonce": "AAAAAAAAAAAAAAAAAAAAAA==", "content-security-policy": "script-src *" });
+    const res = await (await load())("/login", { "x-nonce": "AAAAAAAAAAAAAAAAAAAAAA==", "content-security-policy": "script-src *" });
     expect(res.headers.get("x-middleware-request-x-nonce")).not.toBe("AAAAAAAAAAAAAAAAAAAAAA==");
     expect(res.headers.get("content-security-policy")).not.toContain("AAAAAAAAAAAAAAAAAAAAAA==");
     expect(res.headers.get("x-middleware-request-content-security-policy")).not.toContain("script-src *");
   });
 
   it("NODE_ENV production and test: no unsafe-eval; development: unsafe-eval", async () => {
-    expect((await load("production"))().headers.get("content-security-policy")).not.toContain("unsafe-eval");
-    expect((await load("test"))().headers.get("content-security-policy")).not.toContain("unsafe-eval");
-    expect((await load("development"))().headers.get("content-security-policy")).toContain("'unsafe-eval'");
+    expect((await (await load("production"))()).headers.get("content-security-policy")).not.toContain("unsafe-eval");
+    expect((await (await load("test"))()).headers.get("content-security-policy")).not.toContain("unsafe-eval");
+    expect((await (await load("development"))()).headers.get("content-security-policy")).toContain("'unsafe-eval'");
   });
 });
 
