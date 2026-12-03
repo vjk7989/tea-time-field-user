@@ -236,8 +236,10 @@ function runTrack(): () => void {
         blockedUntil = Date.now() + (Number.isFinite(s) && s > 0 ? Math.min(s, 3600) : 15) * 1000;
         return;
       }
-      if (!res.ok) return;
-      const body = (await res.json().catch(() => null)) as { tracking?: boolean } | null;
+      // 400/413: the server will never accept this batch, so drop it rather than retry forever.
+      const rejected = res.status === 400 || res.status === 413;
+      if (!res.ok && !rejected) return;
+      const body = rejected ? null : ((await res.json().catch(() => null)) as { tracking?: boolean } | null);
       if (body?.tracking === false) return stop();
       const sent = new Set(batch.map((p) => p.t));
       writeQueue(readQueue().filter((p) => !sent.has(p.t)));

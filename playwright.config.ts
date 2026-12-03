@@ -7,6 +7,8 @@ const fakePort = Number(process.env.E2E_FAKE_PORT) || 54329;
 const ORIGIN = `http://localhost:${appPort}`;
 
 const b64 = (n: number) => randomBytes(n).toString("base64");
+// Shared with the test workers (they inherit this env), so specs can mint valid CSRF tokens.
+process.env.E2E_CSRF_SECRET ??= b64(48);
 
 // Production run (default): `pnpm build && pnpm start -p 3100`. The /__ui-fixtures page 404s there,
 // so ui-overlays.spec.ts only runs with E2E_DEV=1, which serves `pnpm dev -p 3100` instead.
@@ -14,7 +16,8 @@ const dev = process.env.E2E_DEV === "1";
 
 export default defineConfig({
   testDir: "e2e",
-  testIgnore: dev ? [] : ["**/ui-overlays.spec.ts"],
+  // Dev-only specs (they drive /__ui-fixtures pages that 404 in production).
+  testIgnore: dev ? [] : ["**/ui-overlays.spec.ts", "**/geo-capture*.spec.ts", "**/recorder*.spec.ts", "**/tracker*.spec.ts"],
   outputDir: "test-results/artifacts",
   fullyParallel: true,
   reporter: "list",
@@ -42,7 +45,7 @@ export default defineConfig({
         SUPABASE_URL: `http://127.0.0.1:${fakePort}`,
         PUBLIC_ORIGIN: ORIGIN,
         SUPABASE_ANON_KEY: "canary-anon-key",
-        CSRF_SECRET: b64(48),
+        CSRF_SECRET: process.env.E2E_CSRF_SECRET,
         FIELD_ASSIST_DATA_KEY: b64(32),
         FIELD_ASSIST_HASH_KEY: b64(48),
       },
