@@ -19,6 +19,7 @@ const PING_ACC_M = 200;
 const GATE_ACC_M = 100;
 const KEY = "ff_pings";
 export const RETRY_EVENT = "ff:location-retry";
+export const PING_OK_EVENT = "ff:ping-ok"; // a ping batch was accepted by the server
 
 type Ping = { lat: number; lng: number; acc: number; t: number };
 
@@ -243,6 +244,7 @@ function runTrack(): () => void {
       if (body?.tracking === false) return stop();
       const sent = new Set(batch.map((p) => p.t));
       writeQueue(readQueue().filter((p) => !sent.has(p.t)));
+      if (res.ok) window.dispatchEvent(new Event(PING_OK_EVENT));
     } finally {
       for (const p of batch) inFlight.delete(p.t);
     }

@@ -1,4 +1,7 @@
 import { requireOfficer } from "@/lib/auth";
+import { LocationBanner } from "@/components/location-banner";
+import { Tracker } from "@/components/tracker";
+import { loadDayCached } from "@/lib/today";
 import { csrfToken } from "@/lib/security";
 import { createSupabase } from "@/lib/supabase/server";
 import { TeaTimeMark } from "@/components/tea-time-mark";
@@ -18,10 +21,15 @@ async function sessionId(): Promise<string> {
 }
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  await requireOfficer();
+  const officer = await requireOfficer();
+  // Tracker and banner only while working. A failed lookup leaves them off; the page itself reports errors.
+  const day = await loadDayCached(officer.id).catch(() => null);
+  const working = day?.state === "working";
   const sid = await sessionId();
   return (
     <>
+      {working ? <Tracker mode="track" /> : null}
+      {working ? <LocationBanner open={day?.location_off_since != null} /> : null}
       {sid ? <meta name="csrf-token" content={csrfToken(sid)} /> : null}
       <div className="mx-auto flex min-h-dvh w-full max-w-[520px] flex-col gap-4 p-4">
         <header className="flex items-center justify-between">
