@@ -11,6 +11,7 @@ export const config = {
   matcher: ["/((?!(?:_next/static|_next/image|icons|fonts)(?:/|$)|favicon\\.ico$).*)"],
 };
 
+const PING_MAX_BYTES = 16384;
 const PROTECTED = ["/today", "/checkin", "/visits", "/app"];
 
 export async function middleware(req: NextRequest) {
@@ -18,6 +19,20 @@ export async function middleware(req: NextRequest) {
   const nonce = newNonce();
   const csp = buildCsp(nonce, { dev: process.env.NODE_ENV === "development" });
   const origin = e.PUBLIC_ORIGIN ?? req.nextUrl.origin;
+  const path = req.nextUrl.pathname;
+  const isApi = path === "/api" || path.startsWith("/api/");
+  const json = (status: number, error: string, cookies = false) => {
+    const r = new NextResponse(JSON.stringify({ error }), { status, headers: { "Content-Type": "application/json", "Content-Security-Policy": csp } });
+    if (cookies) for (const c of res.cookies.getAll()) r.cookies.set(c); // refreshed or cleared auth cookies travel with it
+    return r;
+  };
+
+  // Early reject of a declared oversize body (Next 15.5 throws a 500 on a partly sent large body in the Node
+  // runtime). A missing or invalid Content-Length passes through to the route's own streaming cap.
+  if (req.method === "POST" && path === "/api/ping") {
+    const len = req.headers.get("content-length");
+    if (len !== null && /^[0-9]+$/.test(len) && Number(len) > PING_MAX_BYTES) return json(413, "too_large");
+  }
 
   const forward = () => {
     const headers = new Headers(req.headers); // re-read: req.cookies.set updates the cookie header
@@ -55,13 +70,14 @@ export async function middleware(req: NextRequest) {
     return new NextResponse("Service unavailable", { status: 503, headers: { "Content-Security-Policy": csp, "Retry-After": "5" } });
   }
   const user = data.user;
-  const path = req.nextUrl.pathname;
 
   if (path === "/login") return user && user.app_metadata?.role === "officer" && req.method === "GET" ? go("/") : res;
   if (!user) {
-    if (path === "/api" || path.startsWith("/api/")) {
-      return new NextResponse(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "Content-Type": "application/json", "Content-Security-Policy": csp } });
-    }
+    if (isApi) return json(401, "unauthorized", true);
+    // A Server Action POST cannot follow a redirect (Next shows an error page, e.g. an action fired after the session
+    // expired or logout from a second tab), so it passes through: logout is a no-op without a session, and every
+    // other action guards itself with requireOfficer().
+    if (req.method === "POST" && req.headers.has("next-action")) return res;
     // Only app pages redirect; anything else falls through (an unknown path is a plain 404; "/" redirects itself).
     if (!PROTECTED.some((p) => path === p || path.startsWith(`${p}/`))) return res;
     return go(path !== "/" && ALLOWED_NEXT.has(path) ? `/login?next=${encodeURIComponent(path)}` : "/login");
@@ -69,7 +85,7 @@ export async function middleware(req: NextRequest) {
   if (user.app_metadata?.role !== "officer") {
     await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
     for (const c of req.cookies.getAll()) if (c.name.startsWith(AUTH_COOKIE)) res.cookies.set(c.name, "", forceCookieOptions({ maxAge: 0 }));
-    return go("/login?e=role");
+    return isApi ? json(401, "unauthorized", true) : go("/login?e=role"); // API callers never get a redirect
   }
   return res;
 }
