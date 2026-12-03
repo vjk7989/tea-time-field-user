@@ -4,16 +4,26 @@
 // event (from Tracker) or by `open` (server state: location_off_since). It
 // always offers Finish work. Visibility uses the `hidden` attribute only.
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
-import { getLocation, RETRY_EVENT, setLocation, subscribeLocation } from "@/components/tracker";
+import { getLocation, PING_OK_EVENT, RETRY_EVENT, setLocation, subscribeLocation } from "@/components/tracker";
 
 export function LocationBanner({ open = false }: { open?: boolean }) {
-  // The store (set by Tracker) wins; until it knows anything the server-driven `open` decides.
+  // The server is the source of truth: while `open` is set the banner stays open (client state can only open it).
+  // After the first accepted ping while open, refresh once so the page state catches up with the server.
   const stored = useSyncExternalStore(subscribeLocation, () => getLocation().off, () => null);
-  const off = stored ?? open;
+  const off = open || (stored ?? false);
+  const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
   const retryBtn = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const refresh = () => router.refresh();
+    window.addEventListener(PING_OK_EVENT, refresh, { once: true });
+    return () => window.removeEventListener(PING_OK_EVENT, refresh);
+  }, [open, router]);
 
   useEffect(() => {
     if (!off) return;
