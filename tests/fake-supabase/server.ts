@@ -1,5 +1,6 @@
 // Runs the fake Supabase on 127.0.0.1:54329 for Playwright: `node tests/fake-supabase/server.ts`.
 // /__fake/* are test-only control routes and never part of the app.
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import path from "node:path";
 import { createFake, type Fake } from "./handler.ts";
@@ -24,6 +25,30 @@ function registerStubs(fake: Fake) {
     row.work_started_at = started;
     row.status = "working";
     return started;
+  });
+  // Stand-in for record_visit (005_record_visit.sql): working officers only, idempotent on client_key; the visit lands in visits_v.
+  fake.rpc("record_visit", (a, { user }) => {
+    const day = (fake.state.tables.employee_today_v ??= []).find((r) => r.id === user?.id);
+    if (!day?.work_started_at) throw new Error("not_started");
+    if (day.work_ended_at) throw new Error("day_finished");
+    const rows = (fake.state.tables.visits_v ??= []);
+    const dup = rows.find((r) => r.client_key === a.p_client_key);
+    if (dup) return { visit_id: dup.id, duplicate: true, seen_before: null };
+    if (!Array.isArray(a.p_photos) || a.p_photos.length !== 3) throw new Error("bad_photos");
+    const id = randomUUID();
+    rows.push({
+      id,
+      client_key: a.p_client_key,
+      officer_id: user?.id,
+      work_date: new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10),
+      created_at: new Date().toISOString(),
+      shop_name: a.p_shop_name,
+      shopkeeper_name: a.p_shopkeeper_name,
+      outcome: a.p_outcome,
+      order_value: a.p_order_value,
+      audio_path: a.p_audio_path,
+    });
+    return { visit_id: id, duplicate: false, seen_before: null };
   });
 }
 
