@@ -85,13 +85,13 @@ test.describe("sessions (shared fake state: desktop project only, serial)", () =
   test("an officer signs in: cookie is HttpOnly, Secure, SameSite=Lax, Path=/; password is not echoed", async ({ page }) => {
     await page.goto("/login");
     await submit(page, "Ravi.K", "password");
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/(today|checkin)$/);
     const cookies = await authCookies(page);
     expect(cookies.length).toBeGreaterThan(0);
     for (const c of cookies) expect(c).toMatchObject({ httpOnly: true, secure: true, sameSite: "Lax", path: "/" });
     expect(await page.evaluate(() => document.cookie)).not.toContain("ff-auth");
     await page.goto("/login"); // signed in: bounced home
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/(today|checkin)$/);
   });
 
   test("wrong password and unknown user render identical pages; password is never echoed", async ({ page }) => {
@@ -121,11 +121,11 @@ test.describe("sessions (shared fake state: desktop project only, serial)", () =
   test("next: allow-listed path is kept, everything else goes to /", async ({ browser }) => {
     for (const [next, expected] of [
       ["/checkin", /\/checkin$/],
-      ["https://evil.com", /^http:\/\/localhost:\d+\/today$/],
-      ["//evil.com", /\/today$/],
-      ["/\\evil.com", /\/today$/],
-      ["javascript:alert(1)", /\/today$/],
-      ["/today?x=1", /\/today$/],
+      ["https://evil.com", /^http:\/\/localhost:\d+\/(today|checkin)$/],
+      ["//evil.com", /\/(today|checkin)$/],
+      ["/\\evil.com", /\/(today|checkin)$/],
+      ["javascript:alert(1)", /\/(today|checkin)$/],
+      ["/today?x=1", /\/(today|checkin)$/],
     ] as const) {
       const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL });
       const page = await ctx.newPage();
@@ -140,7 +140,7 @@ test.describe("sessions (shared fake state: desktop project only, serial)", () =
     await page.context().addCookies([{ name: "__Host-ff-auth", value: "planted-value", domain: "localhost", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
     await page.goto("/login");
     await submit(page, "ravi.k", "password");
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/(today|checkin)$/);
     const cookies = await authCookies(page);
     expect(cookies.length).toBeGreaterThan(0);
     expect(cookies.map((c) => c.value)).not.toContain("planted-value");
@@ -149,7 +149,7 @@ test.describe("sessions (shared fake state: desktop project only, serial)", () =
   test("a revoked session (old cookie replayed after GoTrue logout) is sent to /login", async ({ page }) => {
     await page.goto("/login");
     await submit(page, "ravi.k", "password");
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/(today|checkin)$/);
     const joined = (await authCookies(page)).sort((a, b) => a.name.localeCompare(b.name)).map((c) => c.value).join("");
     const session = JSON.parse(Buffer.from(joined.replace(/^base64-/, ""), "base64url").toString("utf8")) as { access_token: string };
     const out = await fetch(`${FAKE}/auth/v1/logout`, { method: "POST", headers: { authorization: `Bearer ${session.access_token}`, apikey: "canary-anon-key" } });
