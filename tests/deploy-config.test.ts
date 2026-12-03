@@ -75,3 +75,11 @@ describe("deploy workflow", () => {
     expect(envVars).not.toMatch(/SECRET|KEY/);
   });
 });
+
+describe(".gcloudignore", () => {
+  it("exists and excludes env files and .git", () => {
+    const g = read(".gcloudignore").split(/\r?\n/).map((l) => l.trim());
+    expect(g).toContain(".env*");
+    expect(g).toContain(".git");
+  });
+});

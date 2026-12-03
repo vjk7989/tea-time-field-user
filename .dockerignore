@@ -11,3 +11,14 @@ e2e
 e2e-live
 tests
 tsconfig.tsbuildinfo
+**/*.pem
+**/*.key
+**/*.p12
+**/*-sa.json
+**/*.json.key
+.claude
+*.pem
+*.key
+*.p12
+*-sa.json
+*.json.key
