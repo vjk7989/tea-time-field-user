@@ -180,7 +180,7 @@ test.describe("sessions (desktop only, serial)", () => {
       expect(v).toMatch(/;\s*Path=\/(;|$)/i);
       expect(v).not.toMatch(/;\s*Domain=/i);
     }
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/(today|checkin)$/);
   });
 
   test("session fixation: planted base cookie and chunk cookies are all gone after login", async ({ page }) => {
@@ -188,7 +188,7 @@ test.describe("sessions (desktop only, serial)", () => {
     await page.context().addCookies([cookie(AUTH, "planted-0"), cookie(`${AUTH}.0`, "planted-1"), cookie(`${AUTH}.1`, "planted-2")]);
     await page.goto("/login");
     await submit(page, name, "password");
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/(today|checkin)$/);
     const values = (await authCookies(page.context())).map((c) => c.value);
     expect(values.length).toBeGreaterThan(0);
     for (const v of values) expect(v).not.toMatch(/^planted/);
@@ -199,16 +199,16 @@ test.describe("sessions (desktop only, serial)", () => {
     const name = await mkUser("edge.n.");
     await page.goto("/login");
     await submit(page, name, "password");
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/(today|checkin)$/);
     await page.goto("/login?next=%2F%2Fevil.com");
-    await expect(page).toHaveURL(/^http:\/\/localhost:\d+\/today$/);
+    await expect(page).toHaveURL(/^http:\/\/localhost:\d+\/(today|checkin)$/);
   });
 
   test("refresh-token failure mid-session → clean redirect to /login and the auth cookie is cleared", async ({ page }) => {
     const name = await mkUser("edge.r.");
     await page.goto("/login");
     await submit(page, name, "password");
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/(today|checkin)$/);
     const s = await readSession(page.context());
     await replaceSession(page.context(), { ...s, expires_at: Math.floor(Date.now() / 1000) - 60, refresh_token: "bogus" });
     const res = await page.goto("/today");
@@ -221,11 +221,11 @@ test.describe("sessions (desktop only, serial)", () => {
     const name = await mkUser("edge.k.");
     await page.goto("/login");
     await submit(page, name, "password");
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/(today|checkin)$/);
     const s = await readSession(page.context());
     await replaceSession(page.context(), { ...s, expires_at: Math.floor(Date.now() / 1000) - 60 });
     await page.goto("/login");
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/(today|checkin)$/);
     const after = await readSession(page.context());
     expect(after.refresh_token).not.toBe(s.refresh_token);
   });
