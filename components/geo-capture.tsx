@@ -44,8 +44,8 @@ function getPosition(): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) =>
     navigator.geolocation.getCurrentPosition(resolve, reject, {
       enableHighAccuracy: true,
-      maximumAge: 0,
-      timeout: 20000,
+      maximumAge: 30000, // a recent fix is fine (the Tracker keeps one warm); the photo rule is 120 s
+      timeout: 10000,
     }),
   );
 }
@@ -159,6 +159,27 @@ export function GeoCapture({ name, kind, facing, area, label, onReady }: GeoCapt
     return () => clearTimeout(t);
   }, [fix, phase]);
 
+  // A permission switched on later (browser settings) re-acquires without a remount.
+  useEffect(() => {
+    let status: PermissionStatus | null = null;
+    let gone = false;
+    const onChange = () => {
+      if (status?.state === "granted") void acquire();
+    };
+    navigator.permissions?.query({ name: "geolocation" }).then(
+      (s) => {
+        if (gone) return;
+        status = s;
+        s.addEventListener("change", onChange);
+      },
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+      status?.removeEventListener("change", onChange);
+    };
+  }, [acquire]);
+
   const ok = phase === "ready" && fix !== null;
   useEffect(() => {
     readyCb.current?.(ok);
@@ -227,7 +248,7 @@ export function GeoCapture({ name, kind, facing, area, label, onReady }: GeoCapt
   else if (fix) status = `GPS on · ±${Math.round(fix.acc)} m`;
   else status = "";
 
-  const canRetry = phase === "stale" || phase === "error" || phase === "waiting";
+  const canRetry = phase === "stale" || phase === "error" || phase === "waiting" || phase === "denied";
   const shot = photo; // snapshot: lat/lng/acc/fix_at below are the fix used for THIS photo
 
   return (

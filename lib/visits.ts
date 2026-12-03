@@ -12,6 +12,9 @@ export const saveLimiter = new RateLimiter(10, 60_000);
 export const lookupLimiter = new RateLimiter(30, 60_000);
 
 export const REASONS = ["Price", "Stock full", "Owner absent", "Other"] as const;
+/** Fields that must be non-empty for any visit, and the extra one for an order. The page hands these to the client form. */
+export const REQUIRED_FIELDS = ["shop", "shopkeeper", "phone", "outcome"] as const;
+export const ORDER_REQUIRED_FIELDS = ["notes"] as const;
 export const MSG_PHONE = "Enter a 10-digit mobile number.";
 const MSG = {
   clock: "Your phone clock looks wrong. Fix the date and time",
@@ -71,6 +74,8 @@ export function parseVisitForm(fd: FormData, now: Date): VisitInput {
   if (!phone) return fail(MSG_PHONE);
   const outcome = s("outcome");
   if (outcome !== "order" && outcome !== "not_converted") return fail(MSG.input);
+  const need = outcome === "order" ? [...REQUIRED_FIELDS, ...ORDER_REQUIRED_FIELDS] : REQUIRED_FIELDS;
+  if (need.some((k) => !s(k).trim())) return fail(MSG.input);
 
   let notes: string | null = null;
   let value: number | null = null;
