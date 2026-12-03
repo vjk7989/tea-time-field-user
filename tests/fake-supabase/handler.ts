@@ -62,6 +62,26 @@ export function createFake(options: FakeOptions = {}) {
   const state: FakeState = { ...emptyState(), ...structuredClone(initial) };
   const calls: Call[] = [];
   const rpcs = new Map<string, RpcHandler>();
+  // Minimal stand-in for 006_pings.sql, used until a test registers its own: officers only,
+  // at most 60 points, finished or not-started work reports tracking:false, valid points are stored.
+  const builtinRpcs: Record<string, RpcHandler> = {
+    add_pings(args, { user }) {
+      if (user?.app_metadata.role !== "officer") throw new Error("not_officer");
+      const pts = args.p_points;
+      if (!Array.isArray(pts) || pts.length > 60) throw new Error("bad_input");
+      const att = (state.tables.attendance ?? []).find((r) => r.officer_id === user.id);
+      if (!att || !att.work_started_at) return { accepted: 0, rejected: pts.length, tracking: false };
+      const rows = (state.tables.location_pings ??= []);
+      let accepted = 0;
+      for (const p of pts as Row[]) {
+        const ok = typeof p.lat === "number" && typeof p.lng === "number" && typeof p.acc === "number" && typeof p.t === "string" && p.acc >= 0.01 && p.acc <= 200 && Number.isFinite(Date.parse(p.t));
+        if (!ok) continue;
+        rows.push({ officer_id: user.id, lat: p.lat, lng: p.lng, accuracy_m: p.acc, recorded_at: p.t, source: "web" });
+        accepted += 1;
+      }
+      return { accepted, rejected: pts.length - accepted, tracking: !att.work_ended_at };
+    },
+  };
   const failures: { prefix: string; failure: Failure }[] = [];
   let now = () => Date.now();
 
@@ -304,7 +324,7 @@ export function createFake(options: FakeOptions = {}) {
     if (a instanceof Response) return a;
     if (sub.startsWith("rpc/")) {
       const name = sub.slice(4);
-      const fn = rpcs.get(name);
+      const fn = rpcs.get(name) ?? builtinRpcs[name];
       if (!fn) return json(404, { code: "PGRST202", message: `Could not find the function public.${name}` });
       const args = req.method === "GET" ? Object.fromEntries(url.searchParams) : await bodyJson(req);
       try {
