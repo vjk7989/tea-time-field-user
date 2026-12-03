@@ -1,0 +1,13 @@
+.env*
+.git
+.github
+node_modules
+.next
+test-results
+playwright-report
+logs
+*.log
+e2e
+e2e-live
+tests
+tsconfig.tsbuildinfo
