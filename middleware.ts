@@ -8,7 +8,7 @@ import { AUTH_COOKIE, authCookieOptions, forceCookieOptions } from "@/lib/supaba
 // Node runtime because lib/security uses node:crypto.
 export const config = {
   runtime: "nodejs",
-  matcher: ["/((?!(?:_next/static|_next/image|icons|fonts)(?:/|$)|favicon\\.ico$).*)"],
+  matcher: ["/((?!(?:_next/static|_next/image|icons|fonts)(?:/|$)|(?:favicon\\.ico|manifest\\.webmanifest)$).*)"],
 };
 
 const PING_MAX_BYTES = 16384;

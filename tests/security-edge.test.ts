@@ -343,7 +343,7 @@ describe("middleware matcher exclusions are anchored (§2.3)", () => {
   const matchers = (Array.isArray(mwConfig.matcher) ? mwConfig.matcher : [mwConfig.matcher]) as string[];
   const runs = (p: string) => matchers.some((m) => new RegExp(`^${m}$`).test(p));
 
-  it.each(["/_next/static/chunks/app.js", "/_next/image", "/favicon.ico", "/icons/icon-192.png", "/fonts/poppins.woff2"])(
+  it.each(["/_next/static/chunks/app.js", "/_next/image", "/favicon.ico", "/icons/icon-192.png", "/manifest.webmanifest", "/fonts/poppins.woff2"])(
     "real asset path %s is excluded",
     (p) => expect(runs(p)).toBe(false),
   );
