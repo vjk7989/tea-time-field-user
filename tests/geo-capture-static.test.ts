@@ -23,7 +23,7 @@ describe("geo-capture static rules", () => {
   });
   it("uses the specified capture parameters", () => {
     expect(code).toMatch(/enableHighAccuracy: true/);
-    expect(code).toMatch(/maximumAge: 30000/);
+    expect(code).toMatch(/maximumAge: fresh \? 0 : 30000/);
     expect(code).toMatch(/timeout: 10000/);
     expect(code).toMatch(/"image\/jpeg", 0\.85/);
     expect(code).toMatch(/toFixed\(7\)/);

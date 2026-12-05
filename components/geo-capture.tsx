@@ -40,11 +40,11 @@ function stampText(fix: Fix, at: Date, area: string): string {
   return `${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)} ±${Math.round(fix.acc)} m · ${when} IST · ${area}`;
 }
 
-function getPosition(): Promise<GeolocationPosition> {
+function getPosition(fresh: boolean): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) =>
     navigator.geolocation.getCurrentPosition(resolve, reject, {
       enableHighAccuracy: true,
-      maximumAge: 30000, // a recent fix is fine (the Tracker keeps one warm); the photo rule is 120 s
+      maximumAge: fresh ? 0 : 30000, // a recent fix is fine (the Tracker keeps one warm); the photo rule is 120 s
       timeout: 10000,
     }),
   );
@@ -107,7 +107,7 @@ export function GeoCapture({ name, kind, facing, area, label, onReady }: GeoCapt
   });
   const inputId = `${name}-file`;
 
-  const acquire = useCallback(async () => {
+  const acquire = useCallback(async (force = false) => {
     const id = ++runId.current;
     setPhase("locating");
     setMsg("");
@@ -118,7 +118,7 @@ export function GeoCapture({ name, kind, facing, area, label, onReady }: GeoCapt
     }
     for (let i = 0; i < TRIES; i++) {
       try {
-        const pos = await getPosition();
+        const pos = await getPosition(force || i > 0);
         if (id !== runId.current) return;
         const acc = pos.coords.accuracy;
         if (acc <= MAX_ACC_M) {
@@ -275,7 +275,7 @@ export function GeoCapture({ name, kind, facing, area, label, onReady }: GeoCapt
         {status}
       </p>
       {canRetry && (
-        <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => void acquire()}>
+        <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => void acquire(true)}>
           Refresh location
         </Button>
       )}
