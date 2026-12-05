@@ -1,9 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { ALLOWED_NEXT } from "@/lib/auth";
+import { ALLOWED_NEXT, isAllowedNext } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { buildCsp, newNonce } from "@/lib/security";
-import { AUTH_COOKIE, authCookieOptions, forceCookieOptions } from "@/lib/supabase/server";
+import { authCookieOptions, isAuthCookie, forceCookieOptions } from "@/lib/supabase/server";
 
 // Node runtime because lib/security uses node:crypto.
 export const config = {
@@ -37,6 +37,7 @@ export async function middleware(req: NextRequest) {
   const forward = () => {
     const headers = new Headers(req.headers); // re-read: req.cookies.set updates the cookie header
     headers.set("x-nonce", nonce);
+    headers.set("x-pathname", path); // the (app) layout skips the web tracker on /app/pair
     headers.set("content-security-policy", csp);
     const r = NextResponse.next({ request: { headers } });
     r.headers.set("Content-Security-Policy", csp);
@@ -44,8 +45,11 @@ export async function middleware(req: NextRequest) {
   };
   let res = forward();
 
+  // Android tracker API (Bearer token, no session) and Digital Asset Links: no session check, no cookies.
+  if (path.startsWith("/api/tracker/") || path === "/.well-known/assetlinks.json") return res;
+
   const supabase = createServerClient(e.SUPABASE_URL, e.SUPABASE_ANON_KEY, {
-    cookieOptions: authCookieOptions,
+    cookieOptions: authCookieOptions(req.nextUrl.origin),
     cookies: {
       getAll: () => req.cookies.getAll(),
       setAll(list) {
@@ -80,11 +84,12 @@ export async function middleware(req: NextRequest) {
     if (req.method === "POST" && req.headers.has("next-action")) return res;
     // Only app pages redirect; anything else falls through (an unknown path is a plain 404; "/" redirects itself).
     if (!PROTECTED.some((p) => path === p || path.startsWith(`${p}/`))) return res;
-    return go(path !== "/" && ALLOWED_NEXT.has(path) ? `/login?next=${encodeURIComponent(path)}` : "/login");
+    const target = ALLOWED_NEXT.has(path) ? path : path + req.nextUrl.search; // the pairing link keeps its query
+    return go(path !== "/" && isAllowedNext(target) ? `/login?next=${encodeURIComponent(target)}` : "/login");
   }
   if (user.app_metadata?.role !== "officer") {
     await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
-    for (const c of req.cookies.getAll()) if (c.name.startsWith(AUTH_COOKIE)) res.cookies.set(c.name, "", forceCookieOptions({ maxAge: 0 }));
+    for (const c of req.cookies.getAll()) if (isAuthCookie(c.name)) res.cookies.set(c.name, "", forceCookieOptions({ maxAge: 0 }));
     return isApi ? json(401, "unauthorized", true) : go("/login?e=role"); // API callers never get a redirect
   }
   return res;

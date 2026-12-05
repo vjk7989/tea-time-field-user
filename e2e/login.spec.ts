@@ -1,6 +1,6 @@
 // T1.5a: officer login, roles, cookies, session fixation, revocation, rate limits, safe next, layout.
 import { expect, test, type Page } from "@playwright/test";
-import { axeClean, noHorizontalScroll, reset, seed, shot } from "./helpers";
+import { AUTH_COOKIE_NAME, axeClean, noHorizontalScroll, reset, seed, shot } from "./helpers";
 
 const DOMAIN = "users.field-assist.internal";
 const FAKE = `http://127.0.0.1:${process.env.E2E_FAKE_PORT || 54329}`;
@@ -80,7 +80,7 @@ test.describe("sessions (shared fake state: desktop project only, serial)", () =
   });
   test.afterAll(reset);
 
-  const authCookies = (page: Page) => page.context().cookies().then((c) => c.filter((x) => x.name.startsWith("__Host-ff-auth")));
+  const authCookies = (page: Page) => page.context().cookies().then((c) => c.filter((x) => x.name.startsWith(AUTH_COOKIE_NAME)));
 
   test("an officer signs in: cookie is HttpOnly, Secure, SameSite=Lax, Path=/; password is not echoed", async ({ page }) => {
     await page.goto("/login");
@@ -137,7 +137,7 @@ test.describe("sessions (shared fake state: desktop project only, serial)", () =
   });
 
   test("session fixation: a planted auth cookie is replaced, not reused", async ({ page }) => {
-    await page.context().addCookies([{ name: "__Host-ff-auth", value: "planted-value", domain: "localhost", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
+    await page.context().addCookies([{ name: AUTH_COOKIE_NAME, value: "planted-value", domain: "localhost", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
     await page.goto("/login");
     await submit(page, "ravi.k", "password");
     await expect(page).toHaveURL(/\/(today|checkin)$/);
@@ -159,7 +159,7 @@ test.describe("sessions (shared fake state: desktop project only, serial)", () =
   });
 
   test("a garbage auth cookie is a clean redirect to /login, not a 500", async ({ page }) => {
-    await page.context().addCookies([{ name: "__Host-ff-auth", value: "base64-e30", domain: "localhost", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
+    await page.context().addCookies([{ name: AUTH_COOKIE_NAME, value: "base64-e30", domain: "localhost", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
     const res = await page.goto("/today");
     expect(res?.status()).toBeLessThan(400);
     await expect(page).toHaveURL(/\/login/);

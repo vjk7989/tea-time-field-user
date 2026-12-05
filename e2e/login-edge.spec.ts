@@ -4,11 +4,11 @@
 // Users are added through the fake's admin API (no reseed), so this file does not wipe other specs' state.
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { axeClean, noHorizontalScroll } from "./helpers";
+import { AUTH_COOKIE_NAME, axeClean, noHorizontalScroll } from "./helpers";
 
 const FAKE = `http://127.0.0.1:${process.env.E2E_FAKE_PORT || 54329}`;
 const DOMAIN = "users.field-assist.internal";
-const AUTH = "__Host-ff-auth";
+const AUTH = AUTH_COOKIE_NAME;
 const b64u = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
 const SERVICE = `${b64u({ alg: "HS256", typ: "JWT" })}.${b64u({ role: "service_role", exp: 4102444800 })}.sig`;
 const svcHeaders = { authorization: `Bearer ${SERVICE}`, apikey: "canary-anon-key", "content-type": "application/json" };
@@ -164,7 +164,7 @@ test.describe("sessions (desktop only, serial)", () => {
   test.describe.configure({ mode: "serial" });
   test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "stateful: one project"));
 
-  test("raw Set-Cookie on login: __Host-ff-auth*, HttpOnly, Secure, SameSite=Lax, Path=/, no Domain", async ({ page }) => {
+  test("raw Set-Cookie on login: auth cookie*, HttpOnly, Secure, SameSite=Lax, Path=/, no Domain", async ({ page }) => {
     const name = await mkUser("edge.c.");
     await page.goto("/login");
     const post = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/login");

@@ -2,6 +2,7 @@
 // Users are added through the fake's admin API (no reseed), so this file does not wipe other specs' state.
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { createHmac, randomUUID } from "node:crypto";
+import { AUTH_COOKIE_NAME } from "./helpers";
 
 test.skip(process.env.E2E_DEV === "1", "ping.spec.ts targets the production server");
 test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "server output is viewport-independent"));
@@ -46,7 +47,7 @@ async function officer(ctx: BrowserContext, opts: { started?: boolean } = {}): P
   const text = await tok.text();
   const access = (JSON.parse(text) as { access_token: string }).access_token;
   const sid = (JSON.parse(Buffer.from(access.split(".")[1]!, "base64url").toString()) as { session_id: string }).session_id;
-  await ctx.addCookies([{ name: "__Host-ff-auth", value: `base64-${Buffer.from(text).toString("base64url")}`, domain: "localhost", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
+  await ctx.addCookies([{ name: AUTH_COOKIE_NAME, value: `base64-${Buffer.from(text).toString("base64url")}`, domain: "localhost", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
   const csrf = createHmac("sha256", Buffer.from(process.env.E2E_CSRF_SECRET!, "base64")).update(sid).digest("base64url");
   return { id, sid, csrf };
 }

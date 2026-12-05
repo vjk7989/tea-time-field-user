@@ -14,6 +14,10 @@ const b64Bytes = (min: number, exact = false) =>
 
 const text = z.string().trim().min(1);
 
+/** Optional variable: unset or blank means absent; otherwise it must match. */
+const optional = (re: RegExp) =>
+  z.preprocess((v) => (typeof v === "string" ? v.trim() || undefined : v), z.string().regex(re).optional());
+
 const schema = z.object({
   SUPABASE_URL: text.refine((v) => URL.canParse(v) && /^https?:$/.test(new URL(v).protocol)),
   SUPABASE_ANON_KEY: text,
@@ -21,6 +25,8 @@ const schema = z.object({
   FIELD_ASSIST_DATA_KEY: b64Bytes(32, true),
   FIELD_ASSIST_HASH_KEY: b64Bytes(32),
   PUBLIC_ORIGIN: z.string().trim().optional(),
+  ANDROID_PACKAGE_NAME: optional(/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/).optional(),
+  ANDROID_CERT_SHA256: optional(/^[0-9A-F]{2}(:[0-9A-F]{2}){31}(\s*,\s*[0-9A-F]{2}(:[0-9A-F]{2}){31})*$/i).optional(),
 });
 
 export type Env = z.infer<typeof schema>;

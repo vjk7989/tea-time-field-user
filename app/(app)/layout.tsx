@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { requireOfficer } from "@/lib/auth";
 import { LocationBanner } from "@/components/location-banner";
 import { Tracker } from "@/components/tracker";
@@ -23,7 +24,9 @@ async function sessionId(): Promise<string> {
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const officer = await requireOfficer();
   // Tracker and banner only while working. A failed lookup leaves them off; the page itself reports errors.
-  const day = await loadDayCached(officer.id).catch(() => null);
+  // Not on /app/pair: the full-screen location gate would cover its Confirm button.
+  const onPair = (await headers()).get("x-pathname") === "/app/pair";
+  const day = onPair ? null : await loadDayCached(officer.id).catch(() => null);
   const working = day?.state === "working";
   const sid = await sessionId();
   return (

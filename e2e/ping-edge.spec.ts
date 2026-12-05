@@ -11,6 +11,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { createHmac, randomUUID } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
+import { AUTH_COOKIE_NAME } from "./helpers";
 
 test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "server output is viewport-independent"));
 test.describe.configure({ timeout: process.env.E2E_DEV === "1" ? 120_000 : 30_000 });
@@ -57,8 +58,8 @@ async function user(ctx: BrowserContext, role: "officer" | "admin" = "officer"):
   const access = (JSON.parse(text) as { access_token: string }).access_token;
   const sid = (JSON.parse(Buffer.from(access.split(".")[1]!, "base64url").toString()) as { session_id: string }).session_id;
   const value = `base64-${Buffer.from(text).toString("base64url")}`;
-  await ctx.addCookies([{ name: "__Host-ff-auth", value, domain: "localhost", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
-  return { id, sid, csrf: csrfFor(sid), cookie: `__Host-ff-auth=${value}` };
+  await ctx.addCookies([{ name: AUTH_COOKIE_NAME, value, domain: "localhost", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
+  return { id, sid, csrf: csrfFor(sid), cookie: `${AUTH_COOKIE_NAME}=${value}` };
 }
 
 const pt = (i = 0, extra: Record<string, unknown> = {}) => ({ lat: 12.97, lng: 77.59, acc: 10, t: new Date(Date.now() - 600_000 + i * 60_000).toISOString(), ...extra });
