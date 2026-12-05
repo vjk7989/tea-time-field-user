@@ -160,6 +160,7 @@ test.describe("flush", () => {
     });
     await page.clock.runFor(61_000);
     await expect.poll(() => sent.length).toBe(1);
+    await page.clock.runFor(26_000); // points are at least 25 s apart, so the move must come after that gap
     await context.setGeolocation(north(120));
     await expect.poll(async () => (await queue(page)).length).toBe(2);
     release();
