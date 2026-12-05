@@ -26,7 +26,13 @@ const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
 );
 
 export function VisitForm({ clientKey, required, orderRequired }: Props) {
-  const [state, formAction, pending] = useActionState<SaveState, FormData>(async (_prev, fd) => saveVisitAction(fd), undefined);
+  const [state, formAction, pending] = useActionState<SaveState, FormData>(async (_prev, fd) => {
+      try {
+        return await saveVisitAction(fd);
+      } catch {
+        return { error: "No connection. Your visit is kept — tap Save again." };
+      }
+    }, undefined);
   const [shop, setShop] = useState("");
   const [keeper, setKeeper] = useState("");
   const [phone, setPhone] = useState("");

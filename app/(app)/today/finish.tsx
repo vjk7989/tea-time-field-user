@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
+import { flushPings } from "@/components/tracker";
 import { finishWork } from "./finish-actions";
 
 const HASH = "#finish-confirm";
@@ -41,6 +42,7 @@ export function Finish() {
     setError("");
     start(async () => {
       try {
+        await flushPings(); // send the last points first; never blocks finishing
         const r = await finishWork();
         if (r?.error) setError(r.error);
       } catch {

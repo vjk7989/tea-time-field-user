@@ -7,6 +7,7 @@
 // a tiny module store (getLocation/subscribeLocation). `t` is always position.timestamp, never
 // the current time. No innerHTML, no style props.
 
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 const HEARTBEAT_MS = 60_000;
@@ -15,9 +16,11 @@ const NO_FIX_MS = 300_000;
 const QUEUE_MAX = 500;
 const BATCH = 60;
 const FLUSH_MS = 15_000;
+const MIN_GAP_MS = 25_000; // the server rejects points closer than this
+const FINISH_FLUSH_MS = 8_000;
 const PING_ACC_M = 200;
 const GATE_ACC_M = 100;
-const KEY = "ff_pings";
+const KEY = "ff_pings"; // stored per officer as ff_pings:<uid>
 export const RETRY_EVENT = "ff:location-retry";
 export const PING_OK_EVENT = "ff:ping-ok"; // a ping batch was accepted by the server
 
@@ -97,9 +100,9 @@ function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng: numbe
 
 let mem: Ping[] = []; // in-memory copy: used when localStorage is unavailable
 
-function readQueue(): Ping[] {
+function readQueue(key: string): Ping[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "[]") as unknown;
+    const raw = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown;
     if (!Array.isArray(raw)) return [];
     return raw.filter(
       (p): p is Ping => !!p && [p.lat, p.lng, p.acc, p.t].every((n) => typeof n === "number" && Number.isFinite(n)),
@@ -109,11 +112,11 @@ function readQueue(): Ping[] {
   }
 }
 
-function writeQueue(q: Ping[]): void {
+function writeQueue(key: string, q: Ping[]): void {
   mem = q;
   try {
-    if (q.length === 0) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, JSON.stringify(q));
+    if (q.length === 0) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(q));
   } catch {
     /* storage unavailable or full: the in-memory copy carries on */
   }
@@ -187,18 +190,29 @@ function runGate(): () => void {
   };
 }
 
-function runTrack(): () => void {
+let flushNow: (() => Promise<void>) | undefined;
+
+/** Sends what is queued (all batches) and waits, at most 8 s. Never rejects: callers finish anyway. */
+export async function flushPings(): Promise<void> {
+  if (!flushNow) return;
+  const run = flushNow;
+  await Promise.race([run().catch(() => {}), new Promise<void>((res) => setTimeout(res, FINISH_FLUSH_MS))]);
+}
+
+function runTrack(key: string, onFinished: () => void): () => void {
   let stopped = false;
   let watchId: number | undefined;
   let latest: Ping | undefined;
   let latestAt = 0; // arrival time of `latest`, for its age only (never used as `t`)
   let lastQueued: Ping | undefined;
+  let lastQueuedAt = 0; // arrival time of the last queued point, for the 25 s spacing
   let anchor: Ping | undefined; // movement is measured from the last queued fix, or the first fix
   let lastFlushAt = 0;
   let blockedUntil = 0;
   const inFlight = new Set<number>(); // t of points in a request that has not answered yet
   let noFixTimer: ReturnType<typeof setTimeout> | undefined;
   let status: PermissionStatus | undefined;
+  let lock: WakeLockSentinel | undefined;
 
   const armNoFix = () => {
     clearTimeout(noFixTimer);
@@ -207,10 +221,10 @@ function runTrack(): () => void {
 
   // Sends at most one batch per call, and calls are >= 15 s apart: a long buffer drains one batch
   // per tick. A batch still waiting for its answer is skipped by the next tick (inFlight).
-  const flush = async (): Promise<void> => {
+  const flush = async (force = false): Promise<void> => {
     const now = Date.now();
-    if (stopped || now < blockedUntil || now - lastFlushAt < FLUSH_MS) return;
-    const batch = normalise(readQueue())
+    if (stopped || now < blockedUntil || (!force && now - lastFlushAt < FLUSH_MS)) return;
+    const batch = normalise(readQueue(key))
       .filter((p) => !inFlight.has(p.t))
       .slice(0, BATCH);
     if (batch.length === 0) return;
@@ -231,7 +245,7 @@ function runTrack(): () => void {
         return; // offline: keep the queue, retry on a later tick
       }
       if (stopped) return;
-      if (res.status === 401) return stop();
+      if (res.status === 401) return stop(true);
       if (res.status === 429) {
         const s = Number(res.headers.get("retry-after"));
         blockedUntil = Date.now() + (Number.isFinite(s) && s > 0 ? Math.min(s, 3600) : 15) * 1000;
@@ -241,9 +255,13 @@ function runTrack(): () => void {
       const rejected = res.status === 400 || res.status === 413;
       if (!res.ok && !rejected) return;
       const body = rejected ? null : ((await res.json().catch(() => null)) as { tracking?: boolean } | null);
-      if (body?.tracking === false) return stop();
+      if (body?.tracking === false) {
+        stop(true);
+        onFinished();
+        return;
+      }
       const sent = new Set(batch.map((p) => p.t));
-      writeQueue(readQueue().filter((p) => !sent.has(p.t)));
+      writeQueue(key, readQueue(key).filter((p) => !sent.has(p.t)));
       if (res.ok) window.dispatchEvent(new Event(PING_OK_EVENT));
     } finally {
       for (const p of batch) inFlight.delete(p.t);
@@ -251,9 +269,11 @@ function runTrack(): () => void {
   };
 
   const enqueue = (p: Ping) => {
+    if (Date.now() - lastQueuedAt < MIN_GAP_MS) return;
+    lastQueuedAt = Date.now();
     lastQueued = p;
     anchor = p;
-    writeQueue(normalise([...readQueue(), p]));
+    writeQueue(key, normalise([...readQueue(key), p]));
     void flush();
   };
 
@@ -295,16 +315,42 @@ function runTrack(): () => void {
   }, HEARTBEAT_MS);
   const flusher = setInterval(() => void flush(), FLUSH_MS);
 
-  function stop() {
+  const acquireLock = () => {
+    if (stopped || document.visibilityState !== "visible") return;
+    navigator.wakeLock
+      ?.request("screen")
+      .then((l) => {
+        if (stopped) void l.release().catch(() => {});
+        else lock = l;
+      })
+      .catch(() => {});
+  };
+
+  // clear: the day is over (tracking:false / 401). Not on unmount: the queue survives for the next mount.
+  function stop(clear = false) {
     stopped = true;
+    if (flushNow === flushAll) flushNow = undefined;
+    document.removeEventListener("visibilitychange", acquireLock);
+    void lock?.release().catch(() => {});
     if (watchId !== undefined) navigator.geolocation.clearWatch(watchId);
     clearTimeout(noFixTimer);
     clearInterval(heartbeat);
     clearInterval(flusher);
     window.removeEventListener(RETRY_EVENT, retry);
     if (status) status.onchange = null;
-    writeQueue([]);
+    if (clear) writeQueue(key, []);
   }
+
+  async function flushAll(): Promise<void> {
+    for (let i = 0; i < Math.ceil(QUEUE_MAX / BATCH); i++) {
+      const before = readQueue(key).length;
+      await flush(true);
+      if (readQueue(key).length >= before) return;
+    }
+  }
+  flushNow = flushAll;
+  document.addEventListener("visibilitychange", acquireLock);
+  acquireLock();
 
   window.addEventListener(RETRY_EVENT, retry);
   if (navigator.permissions?.query) {
@@ -321,20 +367,21 @@ function runTrack(): () => void {
   armNoFix();
   startWatch();
   void flush(); // send what an earlier session left behind
-  return stop;
+  return () => stop(false);
 }
 
-export function Tracker({ mode }: { mode: "gate" | "track" }) {
+export function Tracker({ mode, uid }: { mode: "gate" | "track"; uid: string }) {
+  const router = useRouter();
   useEffect(() => {
     if (!navigator.geolocation) {
       announce(true);
       return;
     }
-    const stop = mode === "gate" ? runGate() : runTrack();
+    const stop = mode === "gate" ? runGate() : runTrack(`${KEY}:${uid}`, () => router.refresh());
     return () => {
       stop();
       resetLocation();
     };
-  }, [mode]);
+  }, [mode, uid, router]);
   return null;
 }

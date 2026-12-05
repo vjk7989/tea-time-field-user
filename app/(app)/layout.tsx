@@ -28,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const sid = await sessionId();
   return (
     <>
-      {working ? <Tracker mode="track" /> : null}
+      {working ? <Tracker mode="track" uid={officer.id} /> : null}
       {working ? <LocationBanner open={day?.location_off_since != null} /> : null}
       {sid ? <meta name="csrf-token" content={csrfToken(sid)} /> : null}
       <div className="mx-auto flex min-h-dvh w-full max-w-[520px] flex-col gap-4 p-4">
