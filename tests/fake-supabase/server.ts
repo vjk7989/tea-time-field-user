@@ -50,6 +50,37 @@ function registerStubs(fake: Fake) {
     });
     return { visit_id: id, duplicate: false, seen_before: null };
   });
+  // Stand-in for finish_work (007_daily_report.sql): ends a started day and writes one report; a repeat call returns it unchanged.
+  fake.rpc("finish_work", (_a, { user }) => {
+    const day = (fake.state.tables.employee_today_v ??= []).find((r) => r.id === user?.id);
+    if (!day?.work_started_at) throw new Error("not_started");
+    const date = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+    const reports = (fake.state.tables.daily_reports ??= []);
+    const old = reports.find((r) => r.officer_id === user?.id && r.work_date === date);
+    if (old) return old;
+    day.work_ended_at ??= new Date().toISOString();
+    day.status = "finished";
+    const mine = (fake.state.tables.visits_v ??= []).filter((r) => r.officer_id === user?.id && r.work_date === date);
+    const orders = mine.filter((r) => r.outcome === "order");
+    const times = mine.map((r) => String(r.created_at)).sort();
+    const row = {
+      id: randomUUID(),
+      officer_id: user?.id,
+      work_date: date,
+      sent_via: "finish",
+      sent_at: new Date().toISOString(),
+      summary: {
+        visits: mine.length,
+        orders: orders.length,
+        order_value: orders.reduce((n, r) => n + Number(r.order_value ?? 0), 0),
+        km: 0,
+        first_visit_at: times[0] ?? null,
+        last_visit_at: times.at(-1) ?? null,
+      },
+    };
+    reports.push(row);
+    return row;
+  });
 }
 
 export function startServer(port = FAKE_PORT) {
