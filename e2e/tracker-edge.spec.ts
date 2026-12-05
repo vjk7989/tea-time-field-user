@@ -24,7 +24,7 @@ const ok = (route: Route) => route.fulfill({ json: { accepted: 1, rejected: 0, t
 const addVisit = (page: Page) => page.getByRole("button", { name: "Add shop visit" });
 const banner = (page: Page) => page.getByRole("alertdialog");
 const queue = (page: Page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem("ff_pings") ?? "[]") as { t: number }[]);
+  page.evaluate(() => JSON.parse(localStorage.getItem("ff_pings:t") ?? "[]") as { t: number }[]);
 const north = (m: number) => ({ ...HERE, latitude: HERE.latitude + m / M_PER_DEG_LAT });
 
 async function capture(page: Page, respond: Respond = ok) {
@@ -48,7 +48,7 @@ async function setup(page: Page, respond?: Respond, url = PAGE) {
 
 /** Seed ff_pings before the page loads. */
 async function seedQueue(page: Page, raw: unknown) {
-  await page.addInitScript((v) => localStorage.setItem("ff_pings", typeof v === "string" ? v : JSON.stringify(v)), raw);
+  await page.addInitScript((v) => localStorage.setItem("ff_pings:t", typeof v === "string" ? v : JSON.stringify(v)), raw);
 }
 
 /** Wait a little real time so async geolocation callbacks and fetches can land. */
@@ -119,7 +119,7 @@ test.describe("flush", () => {
     await seedQueue(page, messy);
     const sent = await setup(page);
     await page.clock.runFor(50_000);
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("ff_pings"))).toBeNull();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("ff_pings:t"))).toBeNull();
     const want = new Set(seeded.map((p) => p.t));
     const ts = sent.flatMap((s) => s.body.points.map((p) => Date.parse(p.t))).filter((t) => want.has(t));
     for (const s of sent) expect(s.body.points.length).toBeLessThanOrEqual(60);
@@ -148,7 +148,7 @@ test.describe("flush", () => {
     await page.clock.runFor(16_000);
     await expect.poll(() => sent.length).toBe(2);
     expect(sent[1]!.body.points.map((p) => p.t)).toContain(t);
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("ff_pings"))).toBeNull();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("ff_pings:t"))).toBeNull();
   });
 
   test("a point queued while a flush is in flight is kept and sent next", async ({ page, context }) => {
@@ -165,7 +165,7 @@ test.describe("flush", () => {
     release();
     await page.clock.runFor(16_000);
     await expect.poll(() => sent.flatMap((s) => s.body.points).length).toBe(2);
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("ff_pings"))).toBeNull();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("ff_pings:t"))).toBeNull();
   });
 
   test("429 with a huge Retry-After is capped at 3600 s", async ({ page }) => {
@@ -207,7 +207,7 @@ test.describe("stop", () => {
       await expect.poll(() => sent.length).toBe(1);
       await context.setGeolocation(north(500));
       await settle(page);
-      expect(await page.evaluate(() => localStorage.getItem("ff_pings"))).toBeNull();
+      expect(await page.evaluate(() => localStorage.getItem("ff_pings:t"))).toBeNull();
       await page.clock.runFor(301_000);
       await settle(page);
       expect(sent.length).toBe(1);

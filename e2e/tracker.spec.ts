@@ -37,7 +37,7 @@ test("ping at 60 s with no movement; 60 m move sends one immediately", async ({ 
   expect(bodies.length).toBe(0); // the first fix is only the baseline
   await page.clock.runFor(3_000); // heartbeat at 60 s, no movement
   await expect.poll(() => bodies.length).toBe(1);
-  await page.clock.runFor(16_000); // let the 15 s flush window pass
+  await page.clock.runFor(26_000); // let the 15 s flush window and the 25 s spacing pass
   await context.setGeolocation({ ...HERE, latitude: HERE.latitude + 0.00054 }); // ~60 m
   await expect.poll(() => bodies.length).toBe(2);
   expect(bodies[1]!.points).toHaveLength(1);
@@ -64,7 +64,7 @@ test("offline 20 min grows the queue; online flushes ascending with original t",
     await page.waitForTimeout(100);
     await page.clock.runFor(60_000);
   }
-  const queued = await page.evaluate(() => JSON.parse(localStorage.getItem("ff_pings") ?? "[]") as { t: number }[]);
+  const queued = await page.evaluate(() => JSON.parse(localStorage.getItem("ff_pings:t") ?? "[]") as { t: number }[]);
   expect(queued.length).toBeGreaterThanOrEqual(15);
   const ts = queued.map((p) => p.t);
   await page.waitForTimeout(1500); // let the late offline attempts fail before coming back
@@ -74,7 +74,7 @@ test("offline 20 min grows the queue; online flushes ascending with original t",
   const after = () => bodies.filter((b) => Date.parse(b.client_now) >= onlineAt);
   const left = () =>
     page.evaluate(
-      (old) => (JSON.parse(localStorage.getItem("ff_pings") ?? "[]") as { t: number }[]).filter((p) => old.includes(p.t)).length,
+      (old) => (JSON.parse(localStorage.getItem("ff_pings:t") ?? "[]") as { t: number }[]).filter((p) => old.includes(p.t)).length,
       ts,
     );
   // One batch per 15 s tick; a batch whose offline attempt has not settled yet is skipped, so drain tick by tick.
@@ -110,7 +110,7 @@ test("tracking:false stops all requests and clears the queue", async ({ page }) 
   const before = bodies.length;
   await page.clock.runFor(180_000);
   expect(bodies.length).toBe(before);
-  expect(await page.evaluate(() => localStorage.getItem("ff_pings"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("ff_pings:t"))).toBeNull();
 });
 
 test("401 clears the queue and stops", async ({ page }) => {
@@ -119,7 +119,7 @@ test("401 clears the queue and stops", async ({ page }) => {
   await expect.poll(() => bodies.length).toBe(1);
   await page.clock.runFor(120_000);
   expect(bodies.length).toBe(1);
-  expect(await page.evaluate(() => localStorage.getItem("ff_pings"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("ff_pings:t"))).toBeNull();
 });
 
 test("429 Retry-After 20 backs off and keeps the points", async ({ page }) => {
@@ -132,7 +132,7 @@ test("429 Retry-After 20 backs off and keeps the points", async ({ page }) => {
   await expect.poll(() => bodies.length).toBe(1);
   await page.clock.runFor(16_000); // 15 s tick falls inside the 20 s back-off
   expect(bodies.length).toBe(1);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ff_pings") ?? "[]").length)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ff_pings:t") ?? "[]").length)).toBeGreaterThan(0);
   await page.clock.runFor(15_000);
   await expect.poll(() => bodies.length).toBeGreaterThan(1);
 });
@@ -142,13 +142,13 @@ test("queue caps at 500 (oldest dropped) and dedupes by t", async ({ page }) => 
   await page.addInitScript(() => {
     const q = Array.from({ length: 501 }, (_, i) => ({ lat: 12.9, lng: 77.5, acc: 10, t: 1_000_000 + i * 1000 }));
     q.push({ ...q[5]! }); // duplicate t
-    localStorage.setItem("ff_pings", JSON.stringify(q));
+    localStorage.setItem("ff_pings:t", JSON.stringify(q));
   });
   await page.clock.install();
   await page.goto(PAGE);
   await waitForFix(page);
   await page.clock.runFor(61_000); // heartbeat adds a fresh point and rewrites the queue
-  const q = await page.evaluate(() => JSON.parse(localStorage.getItem("ff_pings") ?? "[]") as { t: number }[]);
+  const q = await page.evaluate(() => JSON.parse(localStorage.getItem("ff_pings:t") ?? "[]") as { t: number }[]);
   expect(q.length).toBe(500);
   expect(q.some((p) => p.t === 1_000_000)).toBe(false); // oldest dropped
   expect(new Set(q.map((p) => p.t)).size).toBe(q.length);

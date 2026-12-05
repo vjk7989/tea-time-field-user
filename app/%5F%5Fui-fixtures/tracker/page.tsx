@@ -20,7 +20,7 @@ export default async function TrackerHarness({ searchParams }: { searchParams: P
           Late action
         </button>
       </Toggle>
-      <Tracker mode={mode} />
+      <Tracker mode={mode} uid="t" />
       <LocationBanner />
     </main>
   );

@@ -40,8 +40,12 @@ export function CheckinForm(props: Props) {
     const fd = new FormData(e.currentTarget);
     setError("");
     start(async () => {
-      const r = await checkin(fd);
-      if (r?.error) setError(r.error);
+      try {
+        const r = await checkin(fd);
+        if (r?.error) setError(r.error);
+      } catch {
+        setError("No connection. Tap Check in again.");
+      }
     });
   }
 

@@ -46,8 +46,12 @@ export function StartWork() {
     fd.set("client_now", new Date().toISOString());
     setError("");
     start(async () => {
-      const r = await startWork(fd);
-      if (r?.error) setError(r.error);
+      try {
+        const r = await startWork(fd);
+        if (r?.error) setError(r.error);
+      } catch {
+        setError("No connection. Tap Start work again.");
+      }
     });
   }
 

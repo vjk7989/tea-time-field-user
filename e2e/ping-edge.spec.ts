@@ -234,7 +234,7 @@ test.describe("tracker against the real route (dev harness)", () => {
   const HERE = { latitude: 12.9716, longitude: 77.5946, accuracy: 10 };
   test.use({ geolocation: HERE, permissions: ["geolocation"] });
 
-  const queue = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("ff_pings") ?? "[]") as { t: number }[]);
+  const queue = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("ff_pings:t") ?? "[]") as { t: number }[]);
   const addVisit = (page: Page) => page.getByRole("button", { name: "Add shop visit" });
 
   /** Opens the harness with the real CSRF token in place of "test-token"; records /api/ping statuses. */

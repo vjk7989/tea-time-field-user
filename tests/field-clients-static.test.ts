@@ -71,6 +71,13 @@ describe("tracker parameters (T2.4b, §2.9)", () => {
   it("uses the localStorage key ff_pings", () => {
     expect(code).toMatch(/KEY = "ff_pings"/);
   });
+  it("keys the queue per officer, spaces points 25 s, clears only on end, holds a wake lock", () => {
+    expect(code).toMatch(/`\$\{KEY\}:\$\{uid\}`/);
+    expect(code).toMatch(/MIN_GAP_MS = 25_000/);
+    expect(code).toMatch(/if \(clear\) writeQueue\(key, \[\]\)/);
+    expect(code).toMatch(/wakeLock/);
+    expect(code).toMatch(/router\.refresh\(\)/);
+  });
   it("sends X-CSRF-Token from the meta tag and client_now", () => {
     expect(code).toMatch(/"x-csrf-token": csrf\(\)/i);
     expect(code).toMatch(/meta\[name="csrf-token"\]/);
