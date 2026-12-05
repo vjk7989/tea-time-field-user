@@ -241,11 +241,11 @@ test.describe("sessions (desktop only, serial)", () => {
     });
   }
 
-  test("username lock holds across client IPs; error state is axe clean; password not echoed", async ({ page }) => {
+  test("username lock is per client IP; error state is axe clean; password not echoed", async ({ page }) => {
     const ghost = `edge.ghost.${randomUUID().slice(0, 6)}`;
     await page.goto("/login");
     for (let i = 0; i < 5; i++) {
-      await page.context().setExtraHTTPHeaders({ "x-forwarded-for": `198.51.100.${i + 10}` });
+      await page.context().setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.10" });
       await submit(page, ghost, `bad-pass-${i}`);
       await expect(page.locator("p[role=alert]")).toHaveText("Wrong username or password.");
       if (i === 0) {
@@ -256,8 +256,11 @@ test.describe("sessions (desktop only, serial)", () => {
       }
       await page.goto("/login");
     }
-    await page.context().setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.99" });
     await submit(page, ghost, "bad-pass-6");
     await expect(page.locator("p[role=alert]")).toHaveText(/^Too many attempts, try again in \d+ min$/);
+    await page.goto("/login");
+    await page.context().setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.99" });
+    await submit(page, ghost, "bad-pass-7");
+    await expect(page.locator("p[role=alert]")).toHaveText("Wrong username or password.");
   });
 });

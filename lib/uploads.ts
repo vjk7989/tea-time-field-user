@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { istDate } from "@/lib/ist";
 
-const MAX_BYTES = 5 * 1024 * 1024;
+export const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_SIDE = 1680;
 const MAX_SKEW_MS = 12 * 3600_000;
 const SKEW_TOLERANCE_MS = 60_000;
