@@ -98,7 +98,7 @@ function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng: numbe
   return 12_742_000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-let mem: Ping[] = []; // in-memory copy: used when localStorage is unavailable
+const mem = new Map<string, Ping[]>(); // per-key copy: used when localStorage is unavailable
 
 function readQueue(key: string): Ping[] {
   try {
@@ -108,12 +108,21 @@ function readQueue(key: string): Ping[] {
       (p): p is Ping => !!p && [p.lat, p.lng, p.acc, p.t].every((n) => typeof n === "number" && Number.isFinite(n)),
     );
   } catch {
-    return mem;
+    return mem.get(key) ?? [];
+  }
+}
+
+// A previous officer's leftover queue on a shared phone must not linger.
+export function purgeOtherQueues(key: string): void {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(`${KEY}:`) && k !== key) localStorage.removeItem(k);
+  } catch {
+    /* storage unavailable */
   }
 }
 
 function writeQueue(key: string, q: Ping[]): void {
-  mem = q;
+  mem.set(key, q);
   try {
     if (q.length === 0) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(q));
@@ -377,6 +386,7 @@ export function Tracker({ mode, uid }: { mode: "gate" | "track"; uid: string }) 
       announce(true);
       return;
     }
+    if (mode === "track") purgeOtherQueues(`${KEY}:${uid}`);
     const stop = mode === "gate" ? runGate() : runTrack(`${KEY}:${uid}`, () => router.refresh());
     return () => {
       stop();
