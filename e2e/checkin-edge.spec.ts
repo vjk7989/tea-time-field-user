@@ -6,7 +6,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
-import { axeClean, loginAs, noHorizontalScroll, shot } from "./helpers";
+import { AUTH_COOKIE_NAME, axeClean, loginAs, noHorizontalScroll, shot } from "./helpers";
 
 test.skip(process.env.E2E_DEV === "1", "targets the production server");
 test.use({ geolocation: { latitude: 12.9716, longitude: 77.5946, accuracy: 10 }, permissions: ["geolocation"] });
@@ -15,7 +15,7 @@ const APP_PORT = Number(process.env.E2E_APP_PORT) || 3100;
 const ORIGIN = `http://localhost:${APP_PORT}`;
 const FAKE = `http://127.0.0.1:${process.env.E2E_FAKE_PORT || 54329}`;
 const DOMAIN = "users.field-assist.internal";
-const AUTH = "__Host-ff-auth";
+const AUTH = AUTH_COOKIE_NAME;
 const LEAK = /\bat \S+ \(|node_modules|[A-Z]:\\|webpack-internal|\.tsx?:\d+|PGRST|P0001|Could not find the function|injected|SUPABASE_|CSRF_SECRET/;
 const b64u = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
 const SERVICE = `${b64u({ alg: "HS256", typ: "JWT" })}.${b64u({ role: "service_role", exp: 4102444800 })}.sig`;

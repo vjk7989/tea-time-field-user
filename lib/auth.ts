@@ -12,8 +12,15 @@ export type Officer = { id: string; username: string; fullName: string; hq: stri
 /** §2.3: exact matches only, so `/today?x=1`, `//evil.com` and `https://evil.com` all fall back to `/`. */
 export const ALLOWED_NEXT: ReadonlySet<string> = new Set(["/", "/today", "/checkin", "/visits/new"]);
 
+// The uuid alternatives are those of zod's .uuid() (version 1-8, variant 89ab, nil, max), so the page and safeNext agree.
+const UUID = "(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|0{8}-0{4}-0{4}-0{4}-0{12}|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})";
+const PAIR_NEXT = new RegExp(`^/app/pair\\?device=${UUID}&challenge=[A-Za-z0-9_-]{43}$`);
+
+/** An allowed post-login target: an exact ALLOWED_NEXT path, or the Android pairing link with its query. */
+export const isAllowedNext = (v: string): boolean => ALLOWED_NEXT.has(v) || PAIR_NEXT.test(v);
+
 export function safeNext(v: unknown): string {
-  return typeof v === "string" && ALLOWED_NEXT.has(v) ? v : "/";
+  return typeof v === "string" && isAllowedNext(v) ? v : "/";
 }
 
 export const MSG_WRONG = "Wrong username or password.";

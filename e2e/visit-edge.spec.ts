@@ -12,13 +12,13 @@
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { expect, test, type BrowserContext, type Page, type Request } from "@playwright/test";
-import { axeClean, loginAs, noHorizontalScroll, shot } from "./helpers";
+import { AUTH_COOKIE_NAME, axeClean, loginAs, noHorizontalScroll, shot } from "./helpers";
 
 test.skip(process.env.E2E_DEV === "1", "targets the production server");
 
 const FAKE = `http://127.0.0.1:${process.env.E2E_FAKE_PORT || 54329}`;
 const DOMAIN = "users.field-assist.internal";
-const AUTH = "__Host-ff-auth";
+const AUTH = AUTH_COOKIE_NAME;
 const b64u = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
 const SERVICE = `${b64u({ alg: "HS256", typ: "JWT" })}.${b64u({ role: "service_role", exp: 4102444800 })}.sig`;
 const svc = { authorization: `Bearer ${SERVICE}`, apikey: "canary-anon-key", "content-type": "application/json" };

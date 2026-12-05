@@ -43,3 +43,6 @@ export async function shot(page: Page, name: string) {
   mkdirSync(dir, { recursive: true });
   await page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true });
 }
+
+/** Auth cookie name the app issues: dev server on http://localhost drops the `__Host-` prefix, production keeps it. */
+export const AUTH_COOKIE_NAME = process.env.E2E_DEV === "1" ? "ff-auth" : "__Host-ff-auth";

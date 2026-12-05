@@ -40,7 +40,7 @@ function walk(dir: string, skip: Set<string>, acc: string[] = []): string[] {
   }
   return acc;
 }
-const SKIP = new Set(["node_modules", ".git", ".next", "test-results", "playwright-report"]);
+const SKIP = new Set(["node_modules", ".git", ".next", "test-results", "playwright-report", "android"]);
 
 // §2.12
 const RUNTIME = [

@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- "TT": two T letters inside the adaptive-icon safe zone -->
+    <path android:fillColor="#FFFFFF" android:pathData="M30,38h22v6h-8v26h-6v-26h-8z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M56,38h22v6h-8v26h-6v-26h-8z" />
+</vector>
