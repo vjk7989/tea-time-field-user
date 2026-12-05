@@ -4,7 +4,8 @@ import { createSupabase } from "@/lib/supabase/server";
 import { hhmm, inr, jointText, loadDayCached, loadVisits, totals } from "@/lib/today";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
+import { DayDone, loadReport } from "./day-done";
+import { Finish } from "./finish";
 import { StartWork } from "./start-work";
 
 export default async function TodayPage() {
@@ -13,6 +14,7 @@ export default async function TodayPage() {
   if (!day) throw new Error("today_unavailable"); // an officer always has a view row; avoids a redirect loop with /checkin
   if (day.state === "not_checked_in") redirect("/checkin");
   const list = await loadVisits(await createSupabase(), officer.id);
+  const report = day.state === "finished" ? await loadReport(officer.id) : null;
   const t = totals(list);
   const paise = list.some((v) => !Number.isInteger(v.value)); // rows and KPI then all show two decimals, so they agree
   const off = day.state === "working" && day.location_off_since !== null;
@@ -51,13 +53,8 @@ export default async function TodayPage() {
             </Button>
           </>
         ) : null}
-        {day.state === "finished" ? (
-          <Card className="w-full">
-            <CardTitle>Day finished · report sent {hhmm(day.work_ended_at)}</CardTitle>
-            <p className="text-sm text-muted-foreground">Location sharing is off. See you tomorrow.</p>
-          </Card>
-        ) : null}
-        <div id="finish-confirm" />
+        {day.state === "finished" ? <DayDone report={report} day={day} list={list} /> : null}
+        {day.state === "working" ? <Finish /> : <div id="finish-confirm" />}
       </div>
 
       {day.state !== "finished" ? (
