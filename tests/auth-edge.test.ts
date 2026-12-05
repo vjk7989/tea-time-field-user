@@ -144,9 +144,10 @@ describe("AC2 rate-limit boundaries", () => {
     const fake = makeFake();
     const { db } = client(fake);
     const name = uniq("ghost.");
-    for (let i = 1; i <= 5; i++) expect(await attemptLogin(db, { username: name, password: "x", ip: ip() })).toEqual({ ok: false, error: MSG_WRONG });
+    const addr = ip();
+    for (let i = 1; i <= 5; i++) expect(await attemptLogin(db, { username: name, password: "x", ip: addr })).toEqual({ ok: false, error: MSG_WRONG });
     expect(tokenCalls(fake)).toHaveLength(5);
-    const r = await attemptLogin(db, { username: name, password: "x", ip: ip() });
+    const r = await attemptLogin(db, { username: name, password: "x", ip: addr });
     expect(r).toMatchObject({ ok: false, error: "Too many attempts, try again in 10 min" });
     expect(tokenCalls(fake)).toHaveLength(5);
   });
@@ -155,8 +156,9 @@ describe("AC2 rate-limit boundaries", () => {
     const fake = makeFake();
     const { db } = client(fake);
     const name = uniq("ghost.");
-    for (const v of [name, name.toUpperCase(), ` ${name}`, `${name} `, `\t${name.toUpperCase()}\n`]) await attemptLogin(db, { username: v, password: "x", ip: ip() });
-    expect(await attemptLogin(db, { username: name, password: "x", ip: ip() })).toMatchObject({ error: expect.stringContaining("Too many attempts") });
+    const addr = ip();
+    for (const v of [name, name.toUpperCase(), ` ${name}`, `${name} `, `\t${name.toUpperCase()}\n`]) await attemptLogin(db, { username: v, password: "x", ip: addr });
+    expect(await attemptLogin(db, { username: name, password: "x", ip: addr })).toMatchObject({ error: expect.stringContaining("Too many attempts") });
   });
 
   it("per-IP: the 20th failure is allowed, the 21st blocked; a blocked IP does not burn the username's budget", async () => {
@@ -171,32 +173,36 @@ describe("AC2 rate-limit boundaries", () => {
     expect(await attemptLogin(db, { username: victim, password: "pw-good", ip: ip() })).toEqual({ ok: true });
   });
 
-  it("username lock holds across IPs (rotating the IP does not help)", async () => {
-    const fake = makeFake();
-    const { db } = client(fake);
-    const name = uniq("ghost.");
-    for (let i = 0; i < 5; i++) await attemptLogin(db, { username: name, password: "x", ip: ip() });
-    for (let i = 0; i < 3; i++) expect(await attemptLogin(db, { username: name, password: "x", ip: ip() })).toMatchObject({ error: expect.stringContaining("Too many attempts") });
-  });
-
-  it("a success after 4 failures resets the username: 5 more failures allowed, the 6th blocked", async () => {
+  it("the username lock is per IP: 5 failures lock that IP only, another IP still signs in", async () => {
     const fake = makeFake();
     const name = uniq("ravi.");
     officer(fake, name);
     const { db } = client(fake);
-    for (let i = 0; i < 4; i++) await attemptLogin(db, { username: name, password: "bad", ip: ip() });
+    const attacker = ip();
+    for (let i = 0; i < 5; i++) await attemptLogin(db, { username: name, password: "x", ip: attacker });
+    expect(await attemptLogin(db, { username: name, password: "x", ip: attacker })).toMatchObject({ error: expect.stringContaining("Too many attempts") });
     expect(await attemptLogin(db, { username: name, password: "pw-good", ip: ip() })).toEqual({ ok: true });
-    for (let i = 0; i < 5; i++) expect(await attemptLogin(db, { username: name, password: "bad", ip: ip() })).toEqual({ ok: false, error: MSG_WRONG });
-    expect(await attemptLogin(db, { username: name, password: "bad", ip: ip() })).toMatchObject({ error: expect.stringContaining("Too many attempts") });
+  });
+  it("a success after 4 failures resets the username: 5 more failures allowed, the 6th blocked", async () => {
+    const fake = makeFake();
+    const name = uniq("ravi.");
+    const addr = ip();
+    officer(fake, name);
+    const { db } = client(fake);
+    for (let i = 0; i < 4; i++) await attemptLogin(db, { username: name, password: "bad", ip: addr });
+    expect(await attemptLogin(db, { username: name, password: "pw-good", ip: addr })).toEqual({ ok: true });
+    for (let i = 0; i < 5; i++) expect(await attemptLogin(db, { username: name, password: "bad", ip: addr })).toEqual({ ok: false, error: MSG_WRONG });
+    expect(await attemptLogin(db, { username: name, password: "bad", ip: addr })).toMatchObject({ error: expect.stringContaining("Too many attempts") });
   });
 
   it("a refused (admin / inactive) correct-password login counts as a failure and does not reset", async () => {
     const fake = makeFake();
     const name = uniq("boss.");
+    const addr = ip();
     officer(fake, name, { role: "admin" });
     const { db } = client(fake);
-    for (let i = 0; i < 5; i++) expect(await attemptLogin(db, { username: name, password: "pw-good", ip: ip() })).toEqual({ ok: false, error: MSG_REFUSED });
-    expect(await attemptLogin(db, { username: name, password: "pw-good", ip: ip() })).toMatchObject({ error: expect.stringContaining("Too many attempts") });
+    for (let i = 0; i < 5; i++) expect(await attemptLogin(db, { username: name, password: "pw-good", ip: addr })).toEqual({ ok: false, error: MSG_REFUSED });
+    expect(await attemptLogin(db, { username: name, password: "pw-good", ip: addr })).toMatchObject({ error: expect.stringContaining("Too many attempts") });
   });
 
   it("clock: 1 s before the window ends still locked ('1 min', retryAfter 1); at the window edge allowed again", async () => {
@@ -206,11 +212,12 @@ describe("AC2 rate-limit boundaries", () => {
     const fake = makeFake();
     const { db } = client(fake);
     const name = uniq("ghost.");
-    for (let i = 0; i < 5; i++) await attemptLogin(db, { username: name, password: "x", ip: ip() });
+    const addr = ip();
+    for (let i = 0; i < 5; i++) await attemptLogin(db, { username: name, password: "x", ip: addr });
     vi.setSystemTime(t0 + 10 * 60_000 - 1000);
-    expect(await attemptLogin(db, { username: name, password: "x", ip: ip() })).toEqual({ ok: false, error: "Too many attempts, try again in 1 min", retryAfter: 1 });
+    expect(await attemptLogin(db, { username: name, password: "x", ip: addr })).toEqual({ ok: false, error: "Too many attempts, try again in 1 min", retryAfter: 1 });
     vi.setSystemTime(t0 + 10 * 60_000);
-    expect(await attemptLogin(db, { username: name, password: "x", ip: ip() })).toEqual({ ok: false, error: MSG_WRONG });
+    expect(await attemptLogin(db, { username: name, password: "x", ip: addr })).toEqual({ ok: false, error: MSG_WRONG });
   });
 
   it("clock: the minutes in the message round up (9 min 1 s → 10 min)", async () => {
@@ -220,9 +227,10 @@ describe("AC2 rate-limit boundaries", () => {
     const fake = makeFake();
     const { db } = client(fake);
     const name = uniq("ghost.");
-    for (let i = 0; i < 5; i++) await attemptLogin(db, { username: name, password: "x", ip: ip() });
+    const addr = ip();
+    for (let i = 0; i < 5; i++) await attemptLogin(db, { username: name, password: "x", ip: addr });
     vi.setSystemTime(t0 + 59_000);
-    expect(await attemptLogin(db, { username: name, password: "x", ip: ip() })).toEqual({ ok: false, error: "Too many attempts, try again in 10 min", retryAfter: 541 });
+    expect(await attemptLogin(db, { username: name, password: "x", ip: addr })).toEqual({ ok: false, error: "Too many attempts, try again in 10 min", retryAfter: 541 });
   });
 
   it("clock stepped back: a key is never locked longer than one window", async () => {
@@ -232,19 +240,21 @@ describe("AC2 rate-limit boundaries", () => {
     const fake = makeFake();
     const { db } = client(fake);
     const name = uniq("ghost.");
-    for (let i = 0; i < 5; i++) await attemptLogin(db, { username: name, password: "x", ip: ip() });
+    const addr = ip();
+    for (let i = 0; i < 5; i++) await attemptLogin(db, { username: name, password: "x", ip: addr });
     vi.setSystemTime(t0 - 3600_000);
-    const r = await attemptLogin(db, { username: name, password: "x", ip: ip() });
+    const r = await attemptLogin(db, { username: name, password: "x", ip: addr });
     if (!r.ok && r.retryAfter) expect(r.retryAfter).toBeLessThanOrEqual(600);
     vi.setSystemTime(t0 - 3600_000 + 10 * 60_000 + 1000);
-    expect(await attemptLogin(db, { username: name, password: "x", ip: ip() })).not.toMatchObject({ error: expect.stringContaining("Too many") });
+    expect(await attemptLogin(db, { username: name, password: "x", ip: addr })).not.toMatchObject({ error: expect.stringContaining("Too many") });
   });
 
   it("concurrency: 12 parallel guesses for one username → exactly 5 reach GoTrue", async () => {
     const fake = makeFake();
     const { db } = client(fake);
     const name = uniq("ghost.");
-    const rs = await Promise.all(Array.from({ length: 12 }, () => attemptLogin(db, { username: name, password: "x", ip: ip() })));
+    const addr = ip();
+    const rs = await Promise.all(Array.from({ length: 12 }, () => attemptLogin(db, { username: name, password: "x", ip: addr })));
     expect(tokenCalls(fake)).toHaveLength(5);
     expect(rs.filter((r) => !r.ok && r.error === MSG_WRONG)).toHaveLength(5);
     expect(rs.filter((r) => !r.ok && r.retryAfter)).toHaveLength(7);

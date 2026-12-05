@@ -193,9 +193,8 @@ describe("workflow edges", () => {
     expect(onBlock).not.toMatch(/schedule|branches|workflow_run|repository_dispatch/);
   });
 
-  it("tag pattern is field-v* only", () => {
-    const tags = [...onBlock.matchAll(/^\s+- "?([^"\n]+)"?$/gm)].map((m) => m[1]);
-    expect(tags).toEqual(["field-v*"]);
+  it("no tag trigger; manual dispatch only (the job is limited to main)", () => {
+    expect(onBlock).not.toMatch(/tags|push/);
     expect(onBlock).toMatch(/^ {2}workflow_dispatch:/m);
   });
 

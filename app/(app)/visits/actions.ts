@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { assertSameOrigin, requireOfficer } from "@/lib/auth";
+import { MAX_BYTES } from "@/lib/uploads";
 import { createSupabase } from "@/lib/supabase/server";
 import { lookupLimiter, lookupShop, parseVisitForm, saveLimiter, saveVisit, visitError } from "@/lib/visits";
 
@@ -21,6 +22,8 @@ export async function saveVisitAction(fd: FormData): Promise<SaveState> {
   const files = [1, 2, 3].map((n) => fd.get(`photo${n}`));
   const audio = fd.get("audio");
   if (!files.every((f): f is File => f instanceof File && f.size > 0)) return { error: "Retake the photos" };
+  if (files.some((f) => f.size > MAX_BYTES)) return { error: "Could not use a photo. Retake it" }; // before buffering
+  if (audio instanceof File && audio.size > MAX_BYTES) return { error: "Could not use the voice note. Record it again" };
   const photos = (await Promise.all(files.map(async (f) => Buffer.from(await f.arrayBuffer())))) as [Buffer, Buffer, Buffer];
   const r = await saveVisit(await createSupabase(), officer.id, input, {
     photos,

@@ -46,7 +46,7 @@ gcloud iam workload-identity-pools providers create-oidc gh-field --location=glo
 
 Create a deploy service account (`run.admin`, `artifactregistry.writer`, and `iam.serviceAccountUser` on `fa-field-run`) and grant it `roles/iam.workloadIdentityUser` for `principalSet://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/gh/attribute.repository/$REPO`. Set the repository variables `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_SERVICE_ACCOUNT`, `GCP_PROJECT_ID`, `FIELD_PUBLIC_ORIGIN`. No JSON key files.
 
-Deploy: run the `deploy-field` workflow, or push a tag `field-v*`. Manual alternative:
+Deploy: run the `deploy-field` workflow from `main` (other refs are skipped; there is no tag trigger). GitHub needs required reviewers on the `production` environment. Never raise Cloud Run `--max-instances` above 1 while rate limits are in memory. Manual alternative:
 
 ```
 gcloud run deploy fa-field --source . --region asia-south1 --allow-unauthenticated \
