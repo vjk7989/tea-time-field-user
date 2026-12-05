@@ -47,7 +47,9 @@ describe("deploy workflow", () => {
   it("has least-privilege permissions and the right triggers", () => {
     expect(wf).toMatch(/^permissions:\n {2}contents: read\n {2}id-token: write\n/m);
     expect(wf).toMatch(/workflow_dispatch:/);
-    expect(wf).toMatch(/"field-v\*"/);
+    expect(wf).not.toMatch(/tags:/);
+    expect(wf).toMatch(/^ {4}if: github\.ref == 'refs\/heads\/main'$/m);
+    expect(wf).toMatch(/^ {4}environment: production$/m);
   });
   it("pins every action by 40-hex SHA and uses WIF, no key file", () => {
     const uses = [...wf.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]!);

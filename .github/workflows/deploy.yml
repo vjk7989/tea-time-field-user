@@ -2,9 +2,6 @@ name: deploy-field
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - "field-v*"
 
 permissions:
   contents: read
@@ -16,6 +13,8 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     runs-on: ubuntu-latest
     steps:
       # Pinned to the release-tag commits (looked up 2026-12-03).
