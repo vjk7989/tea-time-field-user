@@ -1,0 +1,23 @@
+/* Field prototype additions */
+.fa-card { width: 100%; text-align: left; border: 1px solid #e5e7eb; border-radius: 16px; padding: 14px; background: #fff; }
+.fa-card h3 { margin: 0; font: 700 17px/1.3 system-ui, sans-serif; }
+.fa-card p { margin: 4px 0 10px; font-size: 14px; color: #6b7280; }
+.fa-card dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px; margin: 10px 0 0; }
+.fa-card dt { color: #6b7280; } .fa-card dd { margin: 0; text-align: right; font-weight: 600; }
+
+.fa-thumb { margin-top: 6px; }
+.fa-thumb img { width: 100%; max-height: 260px; object-fit: contain; background: #111; border-radius: 10px; border: 1px solid #e5e7eb; cursor: zoom-in; display: block; }
+.fa-thumb div { margin-top: 4px; font-size: 12px; color: #4b5563; }
+
+.fa-sheet { position: fixed; inset: 0; z-index: 2147482200; display: flex; align-items: flex-end; justify-content: center; font-family: system-ui, sans-serif; }
+.fa-sheet-bg { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); }
+.fa-sheet-card { position: relative; width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto; background: #fff; color: #111827; border-radius: 18px 18px 0 0; padding: 18px 16px 24px; }
+.fa-sheet-card h2 { margin: 0 36px 10px 0; font: 700 20px/1.25 system-ui; }
+.fa-sheet-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 9999px; background: #f3f4f6; font-size: 16px; cursor: pointer; }
+.fa-sheet-card dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 14px; font-size: 14px; }
+.fa-sheet-card dt { color: #6b7280; } .fa-sheet-card dd { margin: 0; font-weight: 600; word-break: break-word; }
+.fa-sheet-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fa-sheet-thumb { border: 1px solid #e5e7eb; border-radius: 10px; padding: 0; background: #fff; overflow: hidden; cursor: pointer; text-align: center; }
+.fa-sheet-thumb img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.fa-sheet-thumb span { display: block; padding: 4px 2px; font-size: 11px; color: #374151; }
+.fa-sheet-actions { margin-top: 14px; }
