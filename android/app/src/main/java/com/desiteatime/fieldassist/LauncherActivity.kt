@@ -17,6 +17,7 @@ class LauncherActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.DEMO) { startServiceAndTwa(); return }
         val perms = buildList {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
@@ -52,16 +53,15 @@ class LauncherActivity : Activity() {
     private fun startServiceAndTwa() {
         if (launched) return
         launched = true
-        val id = Identity(this)
-        // A foreground location service may only start with location permission (Android 14+).
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            runCatching { startForegroundService(Intent(this, TrackerService::class.java)) }
-        }
-        val base = BuildConfig.BASE_URL.trimEnd('/')
-        val url = if (id.token != null) {
-            "$base/today"
+        val url = if (BuildConfig.DEMO) {
+            Launch.startUrl(BuildConfig.BASE_URL, true, null, "", "")
         } else {
-            Api.pairUrl(base, id.deviceId, Challenge.compute(id.secret))
+            val id = Identity(this)
+            // A foreground location service may only start with location permission (Android 14+).
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                runCatching { startForegroundService(Intent(this, TrackerService::class.java)) }
+            }
+            Launch.startUrl(BuildConfig.BASE_URL, false, id.token, id.deviceId, Challenge.compute(id.secret))
         }
         launcher = TwaLauncher(this).also { it.launch(Uri.parse(url)) }
     }

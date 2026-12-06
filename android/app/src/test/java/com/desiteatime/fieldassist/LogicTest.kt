@@ -87,6 +87,18 @@ class LogicTest {
         assertEquals("https://x/app/pair?device=a%26b&challenge=c%3Dd", Api.pairUrl("https://x", "a&b", "c=d"))
     }
 
+    @Test fun launchDemoIgnoresToken() {
+        assertEquals("https://x/", Launch.startUrl("https://x/", true, TOK, "d", "c"))
+    }
+
+    @Test fun launchTokenGoesToday() {
+        assertEquals("https://x/today", Launch.startUrl("https://x/", false, TOK, "d", "c"))
+    }
+
+    @Test fun launchPairsWithoutToken() {
+        assertEquals(Api.pairUrl("https://x", "d", "c"), Launch.startUrl("https://x/", false, null, "d", "c"))
+    }
+
     @Test fun clockBackwardsResetsSpacing() {
         val q = PointQueue()
         assertTrue(q.add(pt(1_000_000)))

@@ -69,6 +69,17 @@ class PointQueue(
     }
 }
 
+object Launch {
+    fun startUrl(base: String, demo: Boolean, token: String?, deviceId: String, challenge: String): String {
+        val b = base.trimEnd('/')
+        return when {
+            demo -> "$b/"
+            token != null -> "$b/today"
+            else -> Api.pairUrl(b, deviceId, challenge)
+        }
+    }
+}
+
 object Api {
     private val TOKEN_RE = Regex("[A-Za-z0-9_-]{43}")
 
