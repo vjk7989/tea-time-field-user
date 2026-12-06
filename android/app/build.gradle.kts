@@ -4,6 +4,7 @@ plugins {
 }
 
 val fieldBaseUrl = (project.findProperty("fieldBaseUrl") as String?) ?: "http://localhost:3001"
+val demoMode = (project.findProperty("demoMode") as String?) == "true"
 
 android {
     namespace = "com.desiteatime.fieldassist"
@@ -16,6 +17,7 @@ android {
         versionCode = 1
         versionName = "1.0"
         buildConfigField("String", "BASE_URL", "\"$fieldBaseUrl\"")
+        buildConfigField("boolean", "DEMO", "$demoMode")
     }
 
     signingConfigs {
